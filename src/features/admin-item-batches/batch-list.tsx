@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { BarChart3, FileSpreadsheet, Sparkles } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 import type { paths } from "@/lib/api/schema";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/layout/states";
@@ -25,20 +26,31 @@ export function BatchListView() {
   });
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Lô câu hỏi</h1>
-        <Link className="rounded border px-4 py-2" href="/admin/item-batches/rejected">
-          Thống kê AI loại
-        </Link>
-        <Link className="rounded border px-4 py-2" href="/admin/item-batches/import">
-          Nhập Excel
-        </Link>
-        <Link
-          className="rounded bg-blue-700 px-4 py-2 text-white"
-          href="/admin/item-batches/generate"
-        >
-          Tạo lô AI
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Lô câu hỏi</h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
+            href="/admin/item-batches/rejected"
+          >
+            <BarChart3 className="size-4 text-amber-600" />
+            Thống kê AI loại
+          </Link>
+          <Link
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 text-sm font-medium text-emerald-700 shadow-2xs transition-all hover:border-emerald-300 hover:bg-emerald-50 active:scale-[0.98]"
+            href="/admin/item-batches/import"
+          >
+            <FileSpreadsheet className="size-4 text-emerald-600" />
+            Nhập Excel
+          </Link>
+          <Link
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md active:scale-[0.98]"
+            href="/admin/item-batches/generate"
+          >
+            <Sparkles className="size-4" />
+            Tạo lô AI
+          </Link>
+        </div>
       </div>
       <div className="flex flex-wrap gap-4">
         <label>

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Download, FileSpreadsheet, Save, Trash2 } from "lucide-react";
 import { apiDownload, apiRequest, apiUpload } from "@/lib/api/client";
 import type { paths } from "@/lib/api/schema";
 
@@ -115,20 +116,42 @@ export function ImportBatch() {
     }
   }
   return (
-    <main className="space-y-4">
-      <h1 className="text-2xl font-semibold">Nhập lô câu hỏi từ Excel</h1>
-      <p>
-        Các cột: Skill, CEFR, Topic, Câu hỏi, A, B, C, D, Đáp án, Giải thích, Độ khó. Dòng đầu là
-        tiêu đề.
-      </p>
-      <p>Danh sách trên 50 câu sẽ được chia thành nhiều lô; mỗi lô có tối đa 250 lượt gọi AI.</p>
+    <main className="mx-auto max-w-4xl space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Nhập lô câu hỏi từ Excel
+          </h1>
+          <p className="text-sm text-slate-600">
+            Các cột: Skill, CEFR, Topic, Câu hỏi, A, B, C, D, Đáp án, Giải thích, Độ khó. Dòng đầu
+            là tiêu đề.
+          </p>
+          <p className="text-xs text-slate-500">
+            Danh sách trên 50 câu sẽ được chia thành nhiều lô; mỗi lô có tối đa 250 lượt gọi AI.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void downloadTemplate()}
+          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 shadow-2xs transition-all hover:border-emerald-300 hover:bg-emerald-100 active:scale-[0.98]"
+        >
+          <Download className="size-4" />
+          Tải mẫu Excel (.xlsx)
+        </button>
+      </div>
       {created.length > 0 && (
-        <div role="status">
-          <p>Đã tạo {created.length} lô:</p>
-          <ul>
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+        >
+          <p className="font-semibold">Đã tạo {created.length} lô:</p>
+          <ul className="mt-1 list-disc pl-5">
             {created.map((id, index) => (
               <li key={id}>
-                <Link className="underline" href={`/admin/item-batches/${id}`}>
+                <Link
+                  className="font-medium text-blue-700 underline"
+                  href={`/admin/item-batches/${id}`}
+                >
                   Lô {index + 1}
                 </Link>
               </li>
@@ -136,52 +159,86 @@ export function ImportBatch() {
           </ul>
         </div>
       )}
-      <button type="button" onClick={() => void downloadTemplate()} className="underline">
-        Tải mẫu Excel
-      </button>
-      <label className="block">
-        Tên lô{" "}
-        <input
-          maxLength={100}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="rounded border p-2"
-        />
-      </label>
-      <label className="block">
-        Chọn tệp .xlsx{" "}
-        <input
-          type="file"
-          accept=".xlsx"
-          multiple
-          disabled={busy}
-          onChange={(e) => {
-            void upload(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      </label>
+      <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+        <label className="block space-y-1.5 text-sm font-medium text-slate-700">
+          <span>Tên lô</span>
+          <input
+            maxLength={100}
+            placeholder="Ví dụ: Ngân hàng câu hỏi đầu vào HK1"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="block h-10 w-full max-w-md rounded-xl border border-slate-200 bg-white px-3.5 text-sm shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          />
+        </label>
+        <label className="block space-y-1.5 text-sm font-medium text-slate-700">
+          <span className="inline-flex items-center gap-1.5">
+            <FileSpreadsheet className="size-4 text-slate-500" />
+            Chọn tệp .xlsx
+          </span>
+          <input
+            type="file"
+            accept=".xlsx"
+            multiple
+            disabled={busy}
+            className="block w-full max-w-md cursor-pointer rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+            onChange={(e) => {
+              void upload(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </section>
       {notice.length > 0 && (
-        <div role="alert" className="rounded bg-amber-50 p-4">
-          <ul>
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          <ul className="list-disc space-y-1 pl-5">
             {notice.map((message, i) => (
               <li key={i}>{message}</li>
             ))}
           </ul>
         </div>
       )}
-      <p>{grid.rows.length} câu trong lưới tạm</p>
-      <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-slate-700">{grid.rows.length} câu trong lưới tạm</p>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            disabled={busy || !grid.rows.length}
+            onClick={() => void remove()}
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-white px-4 text-sm font-medium text-red-600 shadow-2xs transition-all hover:bg-red-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Trash2 className="size-4" />
+            Xóa lưới
+          </button>
+          <button
+            type="button"
+            disabled={busy || !grid.rows.length}
+            onClick={save}
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700 hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Save className="size-4" />
+            {busy ? "Đang xử lý..." : "Lưu lô"}
+          </button>
+        </div>
+      </div>
+      <div className="space-y-2.5">
         {grid.rows.map((row) => (
-          <div key={row.rowKey} className="rounded bg-white p-3">
-            <p>{row.candidate.content}</p>
-            <p className="text-sm">
-              {row.candidate.skill} · {row.candidate.cefrTarget}
-            </p>
+          <div
+            key={row.rowKey}
+            className="flex items-start justify-between gap-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+          >
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-slate-900">{row.candidate.content}</p>
+              <p className="text-xs text-slate-500">
+                {row.candidate.skill} · {row.candidate.cefrTarget}
+              </p>
+            </div>
             <button
               type="button"
               disabled={busy}
-              className="text-red-700 underline"
+              className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50"
               onClick={() => void remove(row.rowKey)}
             >
               Bỏ dòng
@@ -189,22 +246,6 @@ export function ImportBatch() {
           </div>
         ))}
       </div>
-      <button
-        type="button"
-        disabled={busy || !grid.rows.length}
-        onClick={() => void remove()}
-        className="mr-3 underline disabled:opacity-50"
-      >
-        Xóa lưới
-      </button>
-      <button
-        type="button"
-        disabled={busy || !grid.rows.length}
-        onClick={save}
-        className="rounded bg-blue-700 p-2 text-white disabled:opacity-50"
-      >
-        {busy ? "Đang xử lý..." : "Lưu lô"}
-      </button>
     </main>
   );
 }

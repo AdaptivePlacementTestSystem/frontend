@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, FileSpreadsheet, Lock, Pencil, Rocket, Search, Upload } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
@@ -116,38 +117,44 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
         ← Danh sách kỳ thi
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">{round.title}</h1>
-        <div className="flex flex-wrap gap-2">
+        <h1 className="text-3xl font-bold tracking-tight">{round.title}</h1>
+        <div className="flex flex-wrap items-center gap-2.5">
           {round.effectiveStatus !== "CLOSED" && (
             <Link
-              className="rounded-md border px-4 py-2"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
               href={`/admin/exam-rounds/${roundId}/edit`}
             >
+              <Pencil className="size-4 text-slate-500" />
               Sửa kỳ thi
             </Link>
           )}
-          {(round.effectiveStatus === "DRAFT" || round.effectiveStatus === "SCHEDULED") && (
+          {round.effectiveStatus !== "CLOSED" && (
             <Link
-              className="rounded-md border px-4 py-2"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-4 text-sm font-medium text-blue-700 shadow-2xs transition-all hover:border-blue-300 hover:bg-blue-100/80 active:scale-[0.98]"
               href={`/admin/exam-rounds/${roundId}/import`}
             >
+              <Upload className="size-4" />
               Nhập danh sách thi
             </Link>
           )}
           {round.effectiveStatus === "DRAFT" && (
             <Button
+              className="h-10 cursor-pointer gap-2 rounded-xl px-4 font-semibold shadow-sm transition-all hover:shadow-md active:scale-[0.98]"
               disabled={action.isPending || count === undefined || count < 1}
               onClick={() => changeState("publish")}
             >
+              <Rocket className="size-4" />
               Công bố
             </Button>
           )}
           {(round.effectiveStatus === "DRAFT" || round.effectiveStatus === "OPEN") && (
             <Button
               variant="outline"
+              className="h-10 cursor-pointer gap-2 rounded-xl border-red-200 bg-white px-4 font-medium text-red-600 shadow-2xs transition-all hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.98]"
               disabled={action.isPending}
               onClick={() => changeState("close")}
             >
+              <Lock className="size-4" />
               {round.effectiveStatus === "DRAFT" ? "Hủy kỳ" : "Đóng kỳ"}
             </Button>
           )}
@@ -187,16 +194,26 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
       {
         <section className="space-y-4" aria-label="Theo dõi thí sinh">
           <h2 className="text-xl font-semibold">Theo dõi thí sinh</h2>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => void download("csv")}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="outline"
+              className="h-9 cursor-pointer gap-2 rounded-lg border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:bg-slate-50 active:scale-[0.98]"
+              onClick={() => void download("csv")}
+            >
+              <Download className="size-4 text-slate-500" />
               Xuất CSV
             </Button>
-            <Button variant="outline" onClick={() => void download("xlsx")}>
+            <Button
+              variant="outline"
+              className="h-9 cursor-pointer gap-2 rounded-lg border-emerald-200 bg-white px-3.5 text-sm font-medium text-emerald-700 shadow-2xs transition-all hover:bg-emerald-50 active:scale-[0.98]"
+              onClick={() => void download("xlsx")}
+            >
+              <FileSpreadsheet className="size-4 text-emerald-600" />
               Xuất Excel
             </Button>
           </div>
           <form
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap items-center gap-2.5"
             onSubmit={(event) => {
               event.preventDefault();
               setPage(1);
@@ -205,16 +222,22 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
           >
             <input
               aria-label="Tìm MSSV hoặc họ tên"
-              className="rounded-md border px-3 py-2"
+              placeholder="Tìm MSSV hoặc họ tên..."
+              className="h-10 min-w-60 rounded-xl border border-slate-200 bg-white px-3.5 text-sm shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <Button type="submit" variant="outline">
+            <Button
+              type="submit"
+              variant="default"
+              className="h-10 cursor-pointer gap-1.5 rounded-xl px-4 font-medium shadow-2xs transition-all hover:shadow-sm active:scale-[0.98]"
+            >
+              <Search className="size-4" />
               Tìm
             </Button>
             <select
               aria-label="Trạng thái dự thi"
-              className="rounded-md border px-3 py-2"
+              className="h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-700 shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               value={status}
               onChange={(event) => {
                 setPage(1);

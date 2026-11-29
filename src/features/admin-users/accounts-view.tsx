@@ -232,11 +232,13 @@ export function AccountsView({ kind, currentUserId }: Props) {
             <TableHeader>
               <TableRow>
                 <TableHead>{t.colName}</TableHead>
-                <TableHead>{isStudent ? t.colStudentCode : t.colTeacherCode}</TableHead>
+                <TableHead className="text-center">
+                  {isStudent ? t.colStudentCode : t.colTeacherCode}
+                </TableHead>
                 <TableHead>{t.colEmail}</TableHead>
-                <TableHead>{t.colStatus}</TableHead>
-                <TableHead>{t.colChangedPassword}</TableHead>
-                <TableHead className="text-right">{t.colActions}</TableHead>
+                <TableHead className="text-center">{t.colStatus}</TableHead>
+                <TableHead className="text-center">{t.colChangedPassword}</TableHead>
+                <TableHead className="text-center">{t.colActions}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -253,18 +255,20 @@ export function AccountsView({ kind, currentUserId }: Props) {
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-center font-mono">
                       {(isStudent ? account.studentCode : account.teacherCode) || "—"}
                     </TableCell>
                     <TableCell>{account.email}</TableCell>
-                    <TableCell>
+                    <TableCell className="text-center">
                       <Badge variant={account.isActive ? "outline" : "destructive"}>
                         {account.isActive ? t.statusActive : t.statusLocked}
                       </Badge>
                     </TableCell>
-                    <TableCell>{account.mustChangePassword ? t.changedNo : t.changedYes}</TableCell>
+                    <TableCell className="text-center">
+                      {account.mustChangePassword ? t.changedNo : t.changedYes}
+                    </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap justify-end gap-1">
+                      <div className="flex flex-wrap justify-center gap-1.5">
                         <Button
                           size="sm"
                           variant="ghost"
