@@ -33,9 +33,13 @@ import {
 
 interface StudentProfileViewProps {
   studentId: string;
+  basePath?: string;
 }
 
-export function StudentProfileView({ studentId }: StudentProfileViewProps) {
+export function StudentProfileView({
+  studentId,
+  basePath = "/teacher/students",
+}: StudentProfileViewProps) {
   const [academicNote, setAcademicNote] = useState("");
   const [noteSaved, setNoteSaved] = useState(false);
 
@@ -77,7 +81,7 @@ export function StudentProfileView({ studentId }: StudentProfileViewProps) {
       <div className="max-w-[1120px] mx-auto py-8 space-y-6">
         <div className="flex items-center gap-2">
           <Link
-            href="/teacher/students"
+            href={basePath}
             className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -94,7 +98,7 @@ export function StudentProfileView({ studentId }: StudentProfileViewProps) {
       <div className="max-w-[1120px] mx-auto py-8 space-y-6">
         <div className="flex items-center gap-2">
           <Link
-            href="/teacher/students"
+            href={basePath}
             className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -130,7 +134,7 @@ export function StudentProfileView({ studentId }: StudentProfileViewProps) {
       {/* Top Action Bar & Navigation Breadcrumb */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <Link
-          href="/teacher/students"
+          href={basePath}
           data-testid="back-to-lookup"
           className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary/80 transition-colors w-fit"
         >

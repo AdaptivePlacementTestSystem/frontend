@@ -15,7 +15,7 @@ import { ResultCard } from "@/features/result/result-card";
 import { vi } from "@/messages/vi";
 import { Search, UserCheck, ArrowRight, UserX, AlertCircle } from "lucide-react";
 
-export function StudentLookup() {
+export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: string }) {
   const router = useRouter();
   const [input, setInput] = useState("");
   const [code, setCode] = useState<string | null>(null);
@@ -44,22 +44,21 @@ export function StudentLookup() {
   };
 
   return (
-    <div className="mx-auto max-w-[560px] space-y-6 py-6">
-      {/* S13 Header & Card Căn giữa ≤ 560px */}
-      <div className="bg-card border rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="space-y-1.5 text-center sm:text-left">
+    <div className="w-full space-y-6">
+      <div className="w-full rounded-2xl border bg-card p-6 shadow-sm sm:p-8 space-y-5">
+        <div className="space-y-1.5">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{vi.students.title}</h1>
           <p className="text-sm text-muted-foreground">
             Nhập chính xác mã số sinh viên (MSSV) để xem hồ sơ năng lực và lịch sử kiểm tra CAT.
           </p>
         </div>
 
-        <form className="space-y-4" onSubmit={handleSearch}>
-          <div className="space-y-2">
-            <Label htmlFor="student-code-input" className="text-sm font-medium">
-              {vi.students.codeLabel}
-            </Label>
-            <div className="relative">
+        <form className="space-y-2" onSubmit={handleSearch}>
+          <Label htmlFor="student-code-input" className="text-sm font-medium">
+            {vi.students.codeLabel}
+          </Label>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
               <Input
                 id="student-code-input"
                 name="studentCode"
@@ -69,28 +68,28 @@ export function StudentLookup() {
                   setInput(e.target.value);
                   if (validationError) setValidationError(null);
                 }}
-                className="pr-10 h-11 text-base font-mono"
+                className="h-11 pr-10 font-mono text-base"
                 data-testid="student-code-input"
                 autoFocus
               />
-              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Search className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             </div>
-            {validationError && (
-              <p className="text-xs text-destructive font-medium flex items-center gap-1">
-                <AlertCircle className="h-3.5 w-3.5" />
-                {validationError}
-              </p>
-            )}
+            <Button
+              type="submit"
+              className="h-11 shrink-0 cursor-pointer gap-2 rounded-xl px-7 text-base font-semibold shadow-sm transition-all hover:shadow-md active:scale-[0.98]"
+              data-testid="student-search"
+              disabled={q.isFetching}
+            >
+              <Search className="h-4 w-4" />
+              {q.isFetching ? vi.common.loading : vi.students.searchBtn}
+            </Button>
           </div>
-
-          <Button
-            type="submit"
-            className="w-full h-11 text-base font-medium"
-            data-testid="student-search"
-            disabled={q.isFetching}
-          >
-            {q.isFetching ? vi.common.loading : vi.students.searchBtn}
-          </Button>
+          {validationError && (
+            <p className="flex items-center gap-1 text-xs font-medium text-destructive">
+              <AlertCircle className="h-3.5 w-3.5" />
+              {validationError}
+            </p>
+          )}
         </form>
       </div>
 
@@ -141,12 +140,12 @@ export function StudentLookup() {
             <Button
               variant="default"
               size="sm"
-              className="gap-1.5 self-start sm:self-auto"
+              className="h-10 cursor-pointer gap-2 self-start rounded-xl px-4 font-semibold shadow-sm transition-all hover:shadow-md active:scale-[0.98] sm:self-auto"
               onClick={() =>
-                router.push(`/teacher/students/${encodeURIComponent(q.data.student.studentCode)}`)
+                router.push(`${basePath}/${encodeURIComponent(q.data.student.studentCode)}`)
               }
             >
-              <span>Xem chi tiết hồ sơ (S14)</span>
+              <span>Xem chi tiết hồ sơ</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
@@ -176,8 +175,8 @@ export function StudentLookup() {
           {/* Direct link button */}
           <div className="pt-2 text-center">
             <Link
-              href={`/teacher/students/${encodeURIComponent(q.data.student.studentCode)}`}
-              className="text-sm font-medium text-primary hover:underline inline-flex items-center gap-1"
+              href={`${basePath}/${encodeURIComponent(q.data.student.studentCode)}`}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
             >
               Chuyển đến trang hồ sơ năng lực độc lập &amp; lịch sử làm bài →
             </Link>

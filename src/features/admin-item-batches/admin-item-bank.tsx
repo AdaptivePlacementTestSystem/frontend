@@ -94,7 +94,7 @@ export function AdminItemBank() {
         <LoadingBlock />
       ) : q.error ? (
         <ErrorBlock error={q.error} onRetry={() => q.refetch()} />
-      ) : !Array.isArray(q.data) ? (
+      ) : !Array.isArray(q.data) && !Array.isArray(q.data?.data) ? (
         <p role="alert">Dữ liệu ngân hàng câu hỏi không đúng định dạng.</p>
       ) : items.length === 0 ? (
         <EmptyBlock text="Không tìm thấy câu hỏi phù hợp." />
