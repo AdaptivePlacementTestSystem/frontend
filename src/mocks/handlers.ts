@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 import { decodeJwtClaims } from "@/lib/auth/jwt";
 import type { CurrentUser, ItemDetail, OptionKey, StudentProfileView } from "@/lib/api/types";
 import { OPTION_KEYS } from "@/lib/api/types";
+import { createAdminHandlers } from "./admin-handlers";
 import { ITEM_STATUSES } from "@apt/shared-types";
 import {
   MOCK_DISPLAY_MAX_ITEMS,
@@ -93,6 +94,8 @@ export function createHandlers(db: MockDb): HttpHandler[] {
   };
 
   return [
+    // ───────── Khu Admin: tài khoản SV/GV, tổng quan hệ thống ─────────
+    ...createAdminHandlers({ api: API, authUser, err, now: db.now }),
     // ───────── Xác thực ─────────
     http.post(`${API}/auth/login`, async ({ request }: Req) => {
       const b = (await request.json().catch(() => null)) as {
@@ -110,7 +113,103 @@ export function createHandlers(db: MockDb): HttpHandler[] {
       return u ? HttpResponse.json(publicUser(u)) : err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
     }),
 
+    // Quên/đặt lại/đổi mật khẩu (UCSV08/09). OTP giả luôn là 123456; mật khẩu hiện tại giả là MOCK_PASSWORD.
+    http.post(`${API}/auth/forgot-password`, () => new HttpResponse(null, { status: 202 })),
+    http.post(`${API}/auth/reset-password`, async ({ request }: Req) => {
+      const b = (await request.json().catch(() => null)) as { otp?: string } | null;
+      return b?.otp === "123456"
+        ? new HttpResponse(null, { status: 204 })
+        : err(400, "INVALID_RESET_OTP", "Mã không đúng hoặc đã hết hạn");
+    }),
+    http.post(`${API}/auth/change-password`, async ({ request }: Req) => {
+      const u = authUser(request);
+      if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
+      const b = (await request.json().catch(() => null)) as { currentPassword?: string } | null;
+      // Backend thật chưa có mã riêng ⇒ trả 400 không kèm `code`, giống BFF mong đợi
+      if (b?.currentPassword !== MOCK_PASSWORD)
+        return HttpResponse.json({ message: "Mật khẩu hiện tại không đúng" }, { status: 400 });
+      return HttpResponse.json({ accessToken: makeMockToken(u, db.now()) });
+    }),
+
     // ───────── Phiên thi ─────────
+    http.get(`${API}/exam-rounds`, ({ request }: Req) => {
+      const u = authUser(request);
+      if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
+      if (!isStaffUser(u)) return err(403, "FORBIDDEN", "Không có quyền");
+      return HttpResponse.json([
+        {
+          id: "EX-2026-CAT-01",
+          name: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+          status: "OPEN",
+          effectiveStatus: "OPEN",
+          opensAt: new Date(db.now() - 3600_000).toISOString(),
+          closesAt: new Date(db.now() + 86400_000).toISOString(),
+          durationMinutes: 45,
+          participantCount: 120,
+          sessionCount: 85,
+        },
+      ]);
+    }),
+    http.get(`${API}/exam-rounds/mine`, ({ request }: Req) => {
+      const u = authUser(request);
+      if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
+      const active = activeSessionOf(db, u.id);
+      return HttpResponse.json([
+        {
+          id: "EX-2026-CAT-01",
+          title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+          opensAt: new Date(db.now() - 3600_000).toISOString(),
+          closesAt: new Date(db.now() + 86400_000).toISOString(),
+          durationMinutes: 45,
+          status: "OPEN",
+          effectiveStatus: "OPEN",
+          sessionStatus: active ? "IN_PROGRESS" : "NOT_STARTED",
+          sessionId: active?.id,
+        },
+      ]);
+    }),
+    http.get(`${API}/exam-rounds/:id`, ({ request, params }: Req) => {
+      const u = authUser(request);
+      if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
+      const active = activeSessionOf(db, u.id);
+      return HttpResponse.json({
+        id: String(params.id),
+        title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+        opensAt: new Date(db.now() - 3600_000).toISOString(),
+        closesAt: new Date(db.now() + 86400_000).toISOString(),
+        durationMinutes: 45,
+        status: "OPEN",
+        effectiveStatus: "OPEN",
+        sessionStatus: active ? "IN_PROGRESS" : "NOT_STARTED",
+        sessionId: active?.id,
+        activeSessionId: active?.id,
+      });
+    }),
+    http.get(`${API}/exam-rounds/:id/session/current`, ({ request, params }: Req) => {
+      const u = authUser(request);
+      if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
+      const roundId = String(params.id);
+      const active = activeSessionOf(db, u.id);
+      if (active) {
+        return HttpResponse.json({
+          status: "IN_PROGRESS",
+          sessionId: active.id,
+          examRoundId: roundId,
+          startedAt: new Date(active.startedAt).toISOString(),
+          expiresAt: new Date(active.expiresAt).toISOString(),
+          serverTime: new Date(db.now()).toISOString(),
+          itemCount: active.answers.length,
+          maxItems: 25,
+          currentItem: active.currentItemId
+            ? (db.items.find((i) => i.id === active.currentItemId) ?? null)
+            : null,
+        });
+      }
+      return HttpResponse.json({
+        status: "NOT_STARTED",
+        session: null,
+      });
+    }),
     http.post(`${API}/sessions`, ({ request }: Req) => {
       const u = authUser(request);
       if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
@@ -290,7 +389,7 @@ export function createHandlers(db: MockDb): HttpHandler[] {
       const u = authUser(request);
       if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
       if (!isStaffUser(u)) return err(403, "FORBIDDEN", "Không có quyền");
-      return HttpResponse.json(mockDistribution(u.role === "ADMIN", db));
+      return HttpResponse.json(mockDistribution());
     }),
     http.get(`${API}/reports/error-patterns`, ({ request }: Req) => {
       const u = authUser(request);
@@ -310,10 +409,7 @@ export function createHandlers(db: MockDb): HttpHandler[] {
               ["MSSV", "Họ tên", "CEFR"],
               ["SV2026001", "Nguyễn Văn An (mock)", "A2"],
             ])
-          : toCsv([
-              ["CEFR", "Số SV"],
-              ...mockDistribution(false, db).distribution.map((d) => [d.cefrLevel, d.count]),
-            ]);
+          : toCsv([["CEFR", "Số SV"], ...Object.entries(mockDistribution().cefrDistribution)]);
       return new HttpResponse(csv, {
         headers: {
           "content-type": "text/csv; charset=utf-8",

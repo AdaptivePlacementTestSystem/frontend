@@ -1,7 +1,13 @@
 import { ErrorCode } from "@apt/shared-types";
 
 /** Mã nghiệp vụ từ API (nguồn: @apt/shared-types) + mã chỉ phát sinh phía client. FE chỉ `switch(code)`, không so chuỗi tiếng Việt. */
-export type ApiErrorCode = `${ErrorCode}` | "NETWORK" | "TIMEOUT" | "UNKNOWN";
+export type ApiErrorCode =
+  | `${ErrorCode}`
+  | "NETWORK"
+  | "TIMEOUT"
+  | "CURRENT_PASSWORD_INVALID"
+  | "MAIL_DELIVERY_FAILED"
+  | "UNKNOWN";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -16,12 +22,26 @@ export class ApiError extends Error {
     this.details = details;
   }
 
+  /**
+   * Số giây phải chờ khi bị giới hạn tần suất (429). Backend ghi thẳng vào thông điệp
+   * ("Vui lòng thử lại sau 60 giây."), BFF chuyển tiếp nguyên văn; cũng đọc `retryAfterSeconds` nếu có.
+   */
+  get retryAfterSeconds(): number | undefined {
+    const fromBody = (this.details as { retryAfterSeconds?: unknown } | null | undefined)
+      ?.retryAfterSeconds;
+    if (typeof fromBody === "number" && fromBody > 0) return Math.ceil(fromBody);
+    const m = /(\d+)\s*giây/i.exec(this.message);
+    return m ? Number(m[1]) : undefined;
+  }
+
   is(...codes: ApiErrorCode[]): boolean {
     return codes.includes(this.code);
   }
 }
 
-const KNOWN: ReadonlySet<string> = new Set<string>(Object.values(ErrorCode));
+/** Mã do BFF đặt (backend chưa có mã riêng, xem app/api/auth/change-password). */
+const BFF_CODES = ["CURRENT_PASSWORD_INVALID", "MAIL_DELIVERY_FAILED"];
+const KNOWN: ReadonlySet<string> = new Set<string>([...Object.values(ErrorCode), ...BFF_CODES]);
 
 function fallbackCode(status: number): ApiErrorCode {
   if (status === 400 || status === 422) return "VALIDATION_FAILED";

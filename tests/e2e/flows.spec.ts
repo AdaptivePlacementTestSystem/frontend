@@ -4,7 +4,7 @@ const PASSWORD = "password123";
 
 async function login(page: Page, identifier: string) {
   await page.goto("/login");
-  await page.getByLabel("Email hoặc MSSV").fill(identifier);
+  await page.getByLabel("Email").fill(identifier);
   await page.getByLabel("Mật khẩu").fill(PASSWORD);
   await page.getByTestId("login-submit").click();
   await expect(page.getByTestId("user-name")).toBeVisible(); // đã vào trang đích, tránh đua với chuyển hướng
@@ -18,7 +18,7 @@ test.describe("đăng nhập và phân quyền", () => {
 
   test("sai mật khẩu hiện lỗi, không lộ ô nào sai", async ({ page }) => {
     await page.goto("/login");
-    await page.getByLabel("Email hoặc MSSV").fill("sv001@example.test");
+    await page.getByLabel("Email").fill("sv001@example.test");
     await page.getByLabel("Mật khẩu").fill("sai-mat-khau");
     await page.getByTestId("login-submit").click();
     await expect(page.getByTestId("login-error")).toContainText("không chính xác");
@@ -35,12 +35,12 @@ test.describe("đăng nhập và phân quyền", () => {
 test("sinh viên: làm bài đến khi có kết quả rồi xem lại đáp án", async ({ page }) => {
   await login(page, "sv002@example.test");
   await page.getByTestId("start-exam").click();
-  await expect(page).toHaveURL(/\/exam\//);
+  await expect(page).toHaveURL(/\/student\/exams\//);
   // Khi thi không có thanh điều hướng
   await expect(page.getByTestId("logout")).toHaveCount(0);
 
   for (let i = 0; i < 30; i++) {
-    if (/\/results\//.test(page.url())) break;
+    if (/\/student\/results\//.test(page.url())) break;
     const submit = page.getByTestId("submit-answer");
     await expect(submit.or(page.getByTestId("cefr-level"))).toBeVisible();
     if (!(await submit.isVisible())) break;
@@ -95,11 +95,11 @@ test("giảng viên: báo cáo và tra cứu đúng MSSV", async ({ page }) => {
   await expect(page.getByTestId("report-total")).toBeVisible();
 
   await page.goto("/teacher/students");
-  await page.getByTestId("mssv-input").fill("SV2026002"); // khác trường ⇒ không có quyền
-  await page.getByTestId("mssv-search").click();
+  await page.getByTestId("student-code-input").fill("SV2026002"); // khác trường ⇒ không có quyền
+  await page.getByTestId("student-search").click();
   await expect(page.getByTestId("student-not-found")).toBeVisible();
 
-  await page.getByTestId("mssv-input").fill("SV2026001");
-  await page.getByTestId("mssv-search").click();
+  await page.getByTestId("student-code-input").fill("SV2026001");
+  await page.getByTestId("student-search").click();
   await expect(page.getByTestId("student-name")).toContainText("SV2026001");
 });

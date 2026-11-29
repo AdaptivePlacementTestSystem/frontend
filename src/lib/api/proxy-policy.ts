@@ -1,14 +1,33 @@
-/**
+﻿/**
  * Chính sách cho BFF proxy: chỉ chuyển tiếp các đường dẫn đã biết tới backend, chặn truy cập tùy ý.
  * (Không phải lớp phân quyền: backend vẫn kiểm quyền thật.)
  */
 const ALLOWED: readonly RegExp[] = [
+  /^teacher\/tasks\/(reviews|confirms)(\/[A-Za-z0-9-]+(\/confirm-all)?)?$/,
+  /^teacher\/items\/[A-Za-z0-9-]+(\/(approve|reject|confirm|remove))?$/,
+  /^item-batches\/import\/(preview|upload|grid|save|template)$/,
+  /^item-batches\/import\/grid\/[a-f0-9]{64}$/,
+  /^item-batches(\/[A-Za-z0-9-]+(\/(assign|assign-preview|reassign|reassign-confirmer|cancel-pending|deadlines|retry-checks|retry-generation|final-check|import|refresh-status)|\/items\/[A-Za-z0-9-]+\/flag-decision)?)?$/,
   /^auth\/me$/,
   /^sessions(\/[A-Za-z0-9-]+(\/(next-item|responses|resume|result|review))?)?$/,
   /^sessions\/active$/,
-  /^items(\/(generate-explanation|[A-Za-z0-9-]+(\/(approve|reject|clone))?))?$/,
+  /^exam-rounds(\/(mine|[A-Za-z0-9-]+(\/session\/current)?))?$/,
+  /^items(\/[A-Za-z0-9-]+)?$/,
   /^placement-profiles\/[A-Za-z0-9._-]+(\/history)?$/,
-  /^reports\/(class-distribution|error-patterns|export-csv)$/,
+  /^reports\/(class-distribution|error-patterns|exam-rounds|export-csv|overview)$/,
+  /^exam-rounds\/[A-Za-z0-9-]+\/(publish|close)$/,
+  /^exam-rounds\/[A-Za-z0-9-]+\/participants$/,
+  /^exam-rounds\/[A-Za-z0-9-]+\/participants\/[A-Za-z0-9-]+$/,
+  /^exam-rounds\/[A-Za-z0-9-]+\/participants\/import\/(upload|grid|save|template)$/,
+  /^exam-rounds\/[A-Za-z0-9-]+\/participants\/import\/grid\/[A-Za-z0-9-]+$/,
+  /^(students|teachers)(\/[A-Za-z0-9-]+)?$/,
+  /^users\/[A-Za-z0-9-]+\/(lock|unlock|resend-temporary-password|role)$/,
+  // Import tài khoản bằng file (S19): `import` là đoạn cố định, không trùng id người dùng
+  /^users\/import\/(upload|grid|save|save-status|template)$/,
+  /^users\/import\/grid\/[A-Za-z0-9-]+$/,
+  // Hộp việc và kiểm duyệt câu hỏi giảng viên (S33, S11, S34, S35 - UCGV04, UCGV14, UCGV15)
+  /^teacher\/tasks\/(reviews|confirms)(\/[A-Za-z0-9-]+(\/confirm-all)?)?$/,
+  /^teacher\/items\/[A-Za-z0-9-]+(\/(approve|reject|confirm|remove))?$/,
 ];
 
 export function isAllowedProxyPath(segments: readonly string[]): boolean {

@@ -8,7 +8,7 @@ export type QueryValue = string | number | boolean | undefined | null;
 export type Query = Record<string, QueryValue>;
 
 export interface RequestOptions {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   query?: Query;
   signal?: AbortSignal;
@@ -65,6 +65,19 @@ async function readBody(res: Response): Promise<unknown> {
   }
 }
 
+/** Tài khoản còn mustChangePassword ⇒ route khác trả 403 PASSWORD_CHANGE_REQUIRED, FE chuyển về màn đổi mật khẩu (S16). */
+function redirectIfPasswordChangeRequired(err: ApiError) {
+  if (
+    err.code === "PASSWORD_CHANGE_REQUIRED" &&
+    typeof window !== "undefined" &&
+    window.location.pathname !== "/change-password"
+  ) {
+    // Tải lại toàn trang có chủ đích: thoát mọi trạng thái React đang bị backend chặn
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/change-password?first=1");
+  }
+}
+
 /** Gọi API qua BFF, trả JSON đã kiểu hóa; lỗi ⇒ ApiError (có `code`). */
 export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   return bffRequest<T>(`${PROXY_PREFIX}${path}`, opts);
@@ -74,8 +87,36 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
 export async function bffRequest<T>(fullPath: string, opts: RequestOptions = {}): Promise<T> {
   const res = await send(fullPath, opts);
   const data = await readBody(res);
-  if (!res.ok) throw toApiError(res.status, data);
+  if (!res.ok) {
+    const err = toApiError(res.status, data);
+    redirectIfPasswordChangeRequired(err);
+    throw err;
+  }
   return (res.status === 204 ? undefined : data) as T;
+}
+
+/** Tải file lên qua BFF (multipart). Không đặt `content-type` để trình duyệt tự thêm boundary. */
+export async function apiUpload<T>(
+  path: string,
+  form: FormData,
+  opts: { query?: Query; signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<T> {
+  const { query, signal, timeoutMs = 60_000 } = opts;
+  let res: Response;
+  try {
+    res = await fetch(buildUrl(`${PROXY_PREFIX}${path}`, query), {
+      method: "POST",
+      body: form,
+      signal: combineSignals(signal, timeoutMs),
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch (e) {
+    throw networkError(e, signal);
+  }
+  const data = await readBody(res);
+  if (!res.ok) throw toApiError(res.status, data);
+  return data as T;
 }
 
 export interface DownloadResult {
