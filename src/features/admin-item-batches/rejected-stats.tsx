@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
@@ -25,8 +26,12 @@ export function RejectedStats() {
   });
   return (
     <main className="space-y-5">
-      <Link href="/admin/item-batches" className="underline">
-        ← Danh sách lô
+      <Link
+        href="/admin/item-batches"
+        className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 active:scale-[0.98]"
+      >
+        <ArrowLeft className="size-4" />
+        Danh sách lô
       </Link>
       <h1 className="text-2xl font-semibold">Thống kê câu bị AI loại</h1>
       <p>Số câu được đếm một lần trong từng nhóm; một câu có thể xuất hiện ở nhiều nhóm lý do.</p>

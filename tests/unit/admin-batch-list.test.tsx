@@ -1,6 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BatchListView } from "@/features/admin-item-batches/batch-list";
+
+const pushMock = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock }),
+}));
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({
@@ -31,5 +36,7 @@ describe("BatchListView", () => {
       "href",
       "/admin/item-batches/batch-1",
     );
+    fireEvent.click(screen.getByText("Lô mẫu"));
+    expect(pushMock).toHaveBeenCalledWith("/admin/item-batches/batch-1");
   });
 });
