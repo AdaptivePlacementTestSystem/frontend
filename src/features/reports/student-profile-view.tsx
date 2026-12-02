@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,8 +25,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   User,
-  FileEdit,
-  Save,
   GraduationCap,
 } from "lucide-react";
 
@@ -40,9 +37,6 @@ export function StudentProfileView({
   studentId,
   basePath = "/teacher/students",
 }: StudentProfileViewProps) {
-  const [academicNote, setAcademicNote] = useState("");
-  const [noteSaved, setNoteSaved] = useState(false);
-
   const q = useQuery({
     queryKey: ["profile", studentId],
     queryFn: ({ signal }) => getStudentProfile(studentId, signal),
@@ -51,11 +45,6 @@ export function StudentProfileView({
 
   const notFound =
     q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 403);
-
-  const handleSaveNote = () => {
-    setNoteSaved(true);
-    setTimeout(() => setNoteSaved(false), 3000);
-  };
 
   const getRecommendedPathway = (cefr?: string | null) => {
     switch (cefr) {
@@ -327,44 +316,6 @@ export function StudentProfileView({
                 Chưa có lịch sử làm bài thi nào.
               </p>
             )}
-          </div>
-
-          {/* Section 3: Academic Notes & Reviewer Comments */}
-          <div className="bg-card border rounded-2xl p-6 shadow-sm space-y-4">
-            <div className="flex items-center gap-2 pb-2 border-b">
-              <FileEdit className="h-5 w-5 text-primary" />
-              <h3 className="font-semibold text-lg text-foreground">{vi.students.academicNotes}</h3>
-            </div>
-            <div className="space-y-4">
-              <textarea
-                className="w-full rounded-xl border bg-muted/20 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary min-h-[100px] resize-y"
-                placeholder="Nhập ghi chú sư phạm, nhận xét điểm mạnh/yếu hoặc định hướng tư vấn xếp lớp cho sinh viên..."
-                value={academicNote}
-                onChange={(e) => setAcademicNote(e.target.value)}
-              />
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                <span className="text-xs text-muted-foreground">
-                  Ghi chú nội bộ cho giảng viên phụ trách khoa / bộ môn ngoại ngữ.
-                </span>
-                <div className="flex items-center gap-3 self-end sm:self-auto">
-                  {noteSaved && (
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 animate-in fade-in">
-                      <CheckCircle2 className="h-4 w-4" />
-                      {vi.students.noteSaved}
-                    </span>
-                  )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="gap-2 rounded-xl"
-                    onClick={handleSaveNote}
-                  >
-                    <Save className="h-4 w-4" />
-                    <span>{vi.students.saveNote}</span>
-                  </Button>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       ) : (

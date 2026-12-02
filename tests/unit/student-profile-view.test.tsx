@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StudentProfileView } from "@/features/reports/student-profile-view";
 import { ApiError } from "@/lib/api/errors";
@@ -123,20 +123,5 @@ describe("S14 - StudentProfileView Component", () => {
 
     expect(await screen.findByText(/Không tìm thấy sinh viên/i)).toBeInTheDocument();
     expect(screen.getByText("Quay lại tra cứu")).toBeInTheDocument();
-  });
-
-  it("lưu nhận xét học thuật của giảng viên hiển thị phản hồi đã lưu", async () => {
-    api.getStudentProfile.mockResolvedValue(mockProfile);
-
-    renderView();
-
-    await screen.findByTestId("student-profile-name");
-    const textarea = screen.getByPlaceholderText(/Nhập ghi chú sư phạm/i);
-    fireEvent.change(textarea, { target: { value: "Sinh viên tiến bộ rõ rệt ở thì hoàn thành." } });
-
-    const saveBtn = screen.getByText("Lưu nhận xét");
-    fireEvent.click(saveBtn);
-
-    expect(screen.getByText("Đã lưu thay đổi")).toBeInTheDocument();
   });
 });
