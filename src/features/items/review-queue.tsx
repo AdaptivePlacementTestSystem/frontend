@@ -10,7 +10,7 @@ import type { ItemRow } from "@/lib/api/types";
 import { vi } from "@/messages/vi";
 
 export function ReviewQueue() {
-  // DC-32: duyệt/từ chối nay làm theo gói A/B (S11, S33–S35); màn này chỉ xem. TODO: thay bằng Hộp việc GV.
+  // DC-32 / Q1–Q8: duyệt và xác nhận thực hiện tại Hộp việc GV (/teacher/tasks/reviews & /teacher/tasks/confirms); màn này chỉ xem danh sách tham khảo.
   const q = useQuery({
     queryKey: ["items", "queue"],
     queryFn: ({ signal }) => listItems({ status: "FIRST_APPROVED", page: 1, limit: 50 }, signal),

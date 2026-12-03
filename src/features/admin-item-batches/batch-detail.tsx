@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { BatchDeadlines } from "./batch-deadlines";
 import { BatchReassign } from "./batch-reassign";
 import { useState } from "react";
@@ -86,8 +87,12 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
   }
   return (
     <div className="space-y-6">
-      <Link href="/admin/item-batches" className="text-sm text-primary hover:underline">
-        ← Danh sách lô câu hỏi
+      <Link
+        href="/admin/item-batches"
+        className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 active:scale-[0.98]"
+      >
+        <ArrowLeft className="size-4" />
+        Danh sách lô câu hỏi
       </Link>
       <section className="rounded-xl bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">

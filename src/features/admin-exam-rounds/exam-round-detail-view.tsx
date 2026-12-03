@@ -1,7 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, Lock, Pencil, Rocket, Search, Upload } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  FileSpreadsheet,
+  Lock,
+  Pencil,
+  Rocket,
+  Search,
+  Upload,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
@@ -113,8 +122,12 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
   };
   return (
     <div className="space-y-6">
-      <Link href="/admin/exam-rounds" className="text-primary hover:underline">
-        ← Danh sách kỳ thi
+      <Link
+        href="/admin/exam-rounds"
+        className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 active:scale-[0.98]"
+      >
+        <ArrowLeft className="size-4" />
+        Danh sách kỳ thi
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight">{round.title}</h1>
