@@ -37,6 +37,7 @@ export function StudentProfileView({
   studentId,
   basePath = "/teacher/students",
 }: StudentProfileViewProps) {
+
   const q = useQuery({
     queryKey: ["profile", studentId],
     queryFn: ({ signal }) => getStudentProfile(studentId, signal),

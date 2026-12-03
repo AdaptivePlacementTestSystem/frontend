@@ -93,7 +93,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/dependency-review-action@v4
 
-  # ── Chặng 5: đóng gói Docker, đẩy GHCR (develop / main / workflow_dispatch) ────────────
+  # ── Chặng 5: đóng gói Docker, đẩy GHCR (trên develop & main) ──────────────────────────
   package:
     name: package
     needs: [build-test, security]
@@ -133,10 +133,11 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ── Chặng 6a: deploy staging (bật thủ công qua workflow_dispatch trên develop) ─────────
+  # ── Chặng 6a: deploy staging (develop) ─────────────────────────────────────────────────
   deploy-staging:
     name: deploy-staging
     needs: package
+    # Staging chỉ bật khi cần kiểm thử (bấm Run workflow trên nhánh develop) để tiết kiệm RAM cho production
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -151,7 +152,9 @@ jobs:
           READY: ${{ secrets.VPS_SSH_KEY != '' && secrets.VPS_KNOWN_HOSTS != '' && secrets.VPS_HOST != '' && secrets.VPS_USER != '' }}
         run: |
           echo "ready=${READY}" >> "$GITHUB_OUTPUT"
-          [ "$READY" = "true" ] || echo "::warning::Thiếu secret VPS (VPS_SSH_KEY, VPS_KNOWN_HOSTS, VPS_HOST, VPS_USER) trong Environment staging nên bỏ qua deploy."
+          if [ "$READY" != "true" ]; then
+            echo "::warning::Thiếu secret VPS (VPS_SSH_KEY, VPS_KNOWN_HOSTS, VPS_HOST, VPS_USER) trong Environment staging nên bỏ qua deploy."
+          fi
       - name: Cấu hình SSH
         if: steps.guard.outputs.ready == 'true'
         env:
@@ -186,7 +189,7 @@ jobs:
           SSH_PORT: ${{ secrets.VPS_SSH_PORT || '22' }}
         run: ssh -p "$SSH_PORT" -i ~/.ssh/id_vps "$TARGET" "docker logout ghcr.io" || true
 
-  # ── Chặng 6b: deploy production (tự động khi push vào main) ────────────────────────────
+  # ── Chặng 6b: deploy production (main) ─────────────────────────────────────────────────
   deploy-production:
     name: deploy-production
     needs: package
@@ -204,7 +207,9 @@ jobs:
           READY: ${{ secrets.VPS_SSH_KEY != '' && secrets.VPS_KNOWN_HOSTS != '' && secrets.VPS_HOST != '' && secrets.VPS_USER != '' }}
         run: |
           echo "ready=${READY}" >> "$GITHUB_OUTPUT"
-          [ "$READY" = "true" ] || echo "::warning::Thiếu secret VPS (VPS_SSH_KEY, VPS_KNOWN_HOSTS, VPS_HOST, VPS_USER) trong Environment production nên bỏ qua deploy."
+          if [ "$READY" != "true" ]; then
+            echo "::warning::Thiếu secret VPS (VPS_SSH_KEY, VPS_KNOWN_HOSTS, VPS_HOST, VPS_USER) trong Environment production nên bỏ qua deploy."
+          fi
       - name: Cấu hình SSH
         if: steps.guard.outputs.ready == 'true'
         env:
