@@ -110,7 +110,7 @@ export function ExamIntro({ roundId }: { roundId: string }) {
             <span>•</span>
             <span className="flex items-center gap-1.5 font-medium text-on-surface">
               <HelpCircle className="h-4 w-4 text-primary" />
-              Tối đa 25 câu hỏi (Dừng khi SE &lt; 0.35)
+              Tối đa 25 câu hỏi (Dừng khi SE &lt; 0.45)
             </span>
           </div>
         </div>
@@ -173,7 +173,7 @@ export function ExamIntro({ roundId }: { roundId: string }) {
                 6. Kết thúc sớm
               </p>
               <p className="text-xs text-on-surface-variant leading-relaxed">
-                Bài thi có thể dừng sớm (từ câu 8) khi đạt độ tin cậy chuẩn (SE &lt; 0.35).
+                Bài thi có thể dừng sớm (từ câu 8) khi đạt độ tin cậy chuẩn (SE &lt; 0.45).
               </p>
             </div>
           </div>

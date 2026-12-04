@@ -144,14 +144,18 @@ export function ResultCard({
 
   // Stopping reason label
   const stopReason: string = String(meta?.stoppingReason ?? rawRes.stoppingReason ?? "SE_REACHED");
+  const isSeStop = stopReason === "SE_REACHED" || stopReason === "SE_THRESHOLD";
+  const isMaxItemsStop = stopReason === "MAX_ITEMS" || stopReason === "MAX_ITEMS_REACHED";
+  const isBoundaryStop = stopReason === "BOUNDARY" || stopReason === "ITEM_BANK_BOUNDARY";
+  const isTimeoutStop = stopReason === "TIMEOUT";
   const stoppingReasonMap = vi.stoppingReason as Record<string, string>;
   const stopReasonText =
     stoppingReasonMap[stopReason] ??
-    (stopReason === "SE_REACHED" || stopReason === "SE_THRESHOLD"
-      ? "Đạt ngưỡng tin cậy (SE < 0.35)"
-      : stopReason === "MAX_ITEMS" || stopReason === "MAX_ITEMS_REACHED"
+    (isSeStop
+      ? "Đạt ngưỡng tin cậy (SE < 0.45)"
+      : isMaxItemsStop
         ? "Đã hoàn thành tối đa 25 câu hỏi"
-        : stopReason === "TIMEOUT"
+        : isTimeoutStop
           ? "Hết thời gian làm bài"
           : "Đã hoàn tất quy trình khảo thí thích ứng");
 
@@ -297,40 +301,39 @@ export function ResultCard({
           <div className="flex flex-wrap items-center justify-center gap-1.5 mt-1 text-[11px] text-on-surface-variant">
             <span
               className={`px-2 py-0.5 rounded-full ${
-                stopReason === "SE_REACHED" || stopReason === "SE_THRESHOLD"
+                isSeStop
                   ? "bg-primary/10 text-primary font-semibold"
                   : "bg-surface-container text-on-surface-variant"
               }`}
             >
-              Đạt SE &lt; 0.35{" "}
-              {stopReason === "SE_REACHED" || stopReason === "SE_THRESHOLD" ? "(Hiện tại)" : ""}
+              Đạt SE &lt; 0.45 {isSeStop ? "(Hiện tại)" : ""}
             </span>
             <span
               className={`px-2 py-0.5 rounded-full ${
-                stopReason === "MAX_ITEMS"
+                isMaxItemsStop
                   ? "bg-primary/10 text-primary font-semibold"
                   : "bg-surface-container text-on-surface-variant"
               }`}
             >
-              Đủ 25 câu {stopReason === "MAX_ITEMS" ? "(Hiện tại)" : ""}
+              Đủ 25 câu {isMaxItemsStop ? "(Hiện tại)" : ""}
             </span>
             <span
               className={`px-2 py-0.5 rounded-full ${
-                stopReason === "BOUNDARY"
+                isBoundaryStop
                   ? "bg-primary/10 text-primary font-semibold"
                   : "bg-surface-container text-on-surface-variant"
               }`}
             >
-              Kết thúc sớm do năng lực ngoài vùng đo
+              Kết thúc sớm do năng lực ngoài vùng đo {isBoundaryStop ? "(Hiện tại)" : ""}
             </span>
             <span
               className={`px-2 py-0.5 rounded-full ${
-                stopReason === "TIMEOUT"
+                isTimeoutStop
                   ? "bg-primary/10 text-primary font-semibold"
                   : "bg-surface-container text-on-surface-variant"
               }`}
             >
-              Hết thời gian làm bài {stopReason === "TIMEOUT" ? "(Hiện tại)" : ""}
+              Hết thời gian làm bài {isTimeoutStop ? "(Hiện tại)" : ""}
             </span>
           </div>
         </div>

@@ -109,5 +109,40 @@ describe("S05 - ResultCard Component", () => {
     render(<ResultCard result={rawBackendResult} />);
     expect(screen.getByTestId("cefr-level")).toHaveTextContent("B2");
     expect(screen.getByTestId("theta-value")).toHaveTextContent("+0.45");
+    expect(screen.getByTestId("stopping-reason")).toHaveTextContent(
+      "Đạt ngưỡng tin cậy (SE < 0.45)",
+    );
+  });
+
+  it("hiển thị ngưỡng SE < 0.45 trên badge và không hiển thị SE < 0.35 (Issue #24)", () => {
+    render(<ResultCard result={mockResult} />);
+    expect(screen.getByText(/Đạt SE < 0\.45 \(Hiện tại\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/SE < 0\.35/)).not.toBeInTheDocument();
+  });
+
+  it("hiển thị '(Hiện tại)' đúng cho enum MAX_ITEMS_REACHED và ITEM_BANK_BOUNDARY (Issue #24)", () => {
+    const maxItemsResult: SessionResult = {
+      ...mockResult,
+      meta: { ...mockResult.meta, stoppingReason: "MAX_ITEMS_REACHED" },
+    };
+    const { rerender } = render(<ResultCard result={maxItemsResult} />);
+    expect(screen.getByText(/Đủ 25 câu \(Hiện tại\)/)).toBeInTheDocument();
+
+    const boundaryStopResult: SessionResult = {
+      ...mockResult,
+      meta: { ...mockResult.meta, stoppingReason: "ITEM_BANK_BOUNDARY" },
+    };
+    rerender(<ResultCard result={boundaryStopResult} />);
+    expect(
+      screen.getByText(/Kết thúc sớm do năng lực ngoài vùng đo \(Hiện tại\)/),
+    ).toBeInTheDocument();
+  });
+
+  it("nút 'Xem giải thích chi tiết đáp án' là link điều hướng sang /student/results/[sessionId]/review (Issue #25)", () => {
+    render(<ResultCard result={mockResult} />);
+    const reviewLink = screen.getByTestId("open-review");
+    expect(reviewLink.tagName).toBe("A");
+    expect(reviewLink).toHaveAttribute("href", "/student/results/sess-123/review");
+    expect(reviewLink).toHaveTextContent("Xem giải thích chi tiết đáp án");
   });
 });
