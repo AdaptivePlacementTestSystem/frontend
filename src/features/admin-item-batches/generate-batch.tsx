@@ -191,7 +191,7 @@ export function GenerateBatch() {
             className="block h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             type="number"
             min={1}
-            max={20}
+            max={50}
             required
             value={count}
             onChange={(e) => setCount(Number(e.target.value))}
