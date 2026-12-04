@@ -43,7 +43,7 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
     queryKey: ["admin-item-batch", batchId, page],
     queryFn: ({ signal }) =>
       apiRequest<BatchDetail>(`/item-batches/${encodeURIComponent(batchId)}`, {
-        query: { page, limit: 20 },
+        query: { page, limit: 10 },
         signal,
       }),
     refetchInterval: (query) => {
