@@ -99,6 +99,8 @@ describe("S14 - StudentProfileView Component", () => {
     expect(screen.getByTestId("history-table")).toBeInTheDocument();
     expect(screen.getByText("2 lần kiểm tra CAT")).toBeInTheDocument();
     expect(screen.getByText("Intermediate English B1")).toBeInTheDocument();
+    expect(screen.queryByText(/K2026-CNTT/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Công nghệ thông tin/i)).not.toBeInTheDocument();
   });
 
   it("sinh viên chưa có bài thi nào (latest = null): hiển thị thông báo chưa có hồ sơ", async () => {

@@ -21,7 +21,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   return (
     <>
       <AppHeader user={user} links={links} />
-      <main className="mx-auto w-full max-w-3xl flex-1 p-4">{children}</main>
+      <main className="mx-auto w-full flex-1 bg-surface">{children}</main>
     </>
   );
 }

@@ -3,9 +3,8 @@
 import { CEFR_LEVELS, type CefrLevelValue as CefrLevel } from "@apt/shared-types";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Button } from "@/components/ui/button";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/layout/states";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import {
   downloadCsv,
   getClassDistribution,
@@ -15,26 +14,16 @@ import {
 import { ApiError } from "@/lib/api/errors";
 import { notifyError } from "@/lib/api/notify-error";
 import type { ExportType } from "@/lib/api/types";
+import { CEFR_COLORS } from "@/lib/ui/badge-colors";
 import { vi } from "@/messages/vi";
-import {
-  ChevronDown,
-  Download,
-  CheckCircle2,
-  Brain,
-  SlidersHorizontal,
-  BarChart3,
-  Table as TableIcon,
-  AlertTriangle,
-  Lightbulb,
-} from "lucide-react";
 
-const CEFR_COLORS: Record<CefrLevel, string> = {
-  PRE_A1: "#E0F2FE",
-  A1: "#BAE6FD",
-  A2: "#7DD3FC",
-  B1: "#38BDF8",
-  B2: "#0EA5E9",
-  C1_PLUS: "#0369A1",
+const CEFR_SHORT_LABELS: Record<CefrLevel, string> = {
+  PRE_A1: "Dưới chuẩn cơ sở",
+  A1: "Beginner",
+  A2: "Elementary",
+  B1: "Intermediate",
+  B2: "Upper-Intermediate",
+  C1_PLUS: "Advanced",
 };
 
 const CEFR_DESCRIPTIONS: Record<CefrLevel, string> = {
@@ -48,16 +37,37 @@ const CEFR_DESCRIPTIONS: Record<CefrLevel, string> = {
 
 const TOPIC_LABELS: Record<string, string> = {
   past_simple: "Thì quá khứ đơn (Past Simple)",
+  present_simple: "Thì hiện tại đơn (Present Simple)",
   present_perfect: "Thì hiện tại hoàn thành (Present Perfect)",
+  to_be_present: "Động từ To Be ở hiện tại",
+  comparative: "Câu so sánh (Comparatives)",
+  modal_verbs: "Động từ khuyết thiếu (Modal Verbs)",
   conditionals: "Câu điều kiện (Conditionals)",
+  first_conditional: "Câu điều kiện loại 1 (First Conditional)",
+  second_conditional: "Câu điều kiện loại 2 (Second Conditional)",
+  mixed_conditionals: "Câu điều kiện hỗn hợp (Mixed Conditionals)",
   relative_clauses: "Mệnh đề quan hệ (Relative Clauses)",
   passive_voice: "Câu bị động (Passive Voice)",
+  inversion: "Đảo ngữ (Inversion)",
+  subjunctive_mood: "Thể giả định (Subjunctive Mood)",
+  cleft_sentences: "Câu chẻ (Cleft Sentences)",
+  participle_clauses: "Mệnh đề phân từ (Participle Clauses)",
   phrasal_verbs: "Cụm động từ (Phrasal Verbs)",
   collocations: "Cụm từ cố định (Collocations)",
   idioms: "Thành ngữ (Idioms)",
   word_formation: "Cấu tạo từ (Word Formation)",
   academic_vocabulary: "Từ vựng học thuật (Academic Vocabulary)",
+  sustainable_vocab: "Từ vựng chủ đề môi trường (Sustainable Vocab)",
 };
+
+function formatTopicLabel(tag: string): string {
+  if (TOPIC_LABELS[tag]) return TOPIC_LABELS[tag];
+  return tag
+    .split("_")
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -113,13 +123,6 @@ export function ReportsView() {
     }
   };
 
-  const chartData = CEFR_LEVELS.map((level) => ({
-    name: vi.cefrLevel[level],
-    level,
-    count: dist.data?.cefrDistribution?.[level] ?? 0,
-    fill: CEFR_COLORS[level],
-  }));
-
   const totalStudents = dist.data?.totalStudents ?? 0;
 
   // Tìm mức CEFR phổ biến nhất
@@ -136,24 +139,26 @@ export function ReportsView() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top Header & Filters bar (Stitch UI layout) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant shadow-sm">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-space-lg pb-space-2xl">
+      {/* Page Header & Action Bar (Stitch S12) */}
+      <div className="flex flex-col justify-between gap-space-md md:flex-row md:items-center">
         <div>
-          <h1 className="font-headline-lg text-headline-lg font-bold text-on-surface">
-            Báo cáo Thống kê Kết quả & Phân tích Năng lực
+          <div className="mb-1 flex items-center gap-space-xs font-body-sm text-body-sm text-on-surface-variant">
+            <span>Hội đồng khảo thí</span>
+            <MaterialIcon name="chevron_right" size={14} />
+            <span>Phân tích kết quả</span>
+          </div>
+          <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
+            Báo cáo năng lực lớp học
           </h1>
-          <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-            Tổng hợp dữ liệu trắc nghiệm thích ứng CAT và phân phối trình độ CEFR
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-space-sm">
           {/* Chip lọc Kỳ thi (filter-round) - BR-13 */}
-          <div className="relative min-w-[220px]">
+          <div className="relative min-w-[260px]">
             <select
               aria-label="Chọn kỳ thi để lọc báo cáo"
-              className="w-full h-11 pl-3 pr-8 bg-surface-container-low text-on-surface font-label-primary text-sm rounded-lg border border-outline-variant focus:outline-none focus:ring-2 focus:ring-primary-container cursor-pointer transition-all appearance-none"
+              className="h-12 w-full cursor-pointer appearance-none rounded-xl bg-surface-container-lowest pr-10 pl-space-md font-label-primary text-label-primary text-on-surface shadow-sm outline-none transition-all focus:ring-2 focus:ring-primary-container"
               data-testid="filter-round"
               value={selectedRoundId}
               onChange={(e) => setSelectedRoundId(e.target.value)}
@@ -165,42 +170,46 @@ export function ReportsView() {
                 </option>
               ))}
             </select>
-            <ChevronDown className="h-4 w-4 absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none" />
+            <MaterialIcon
+              name="expand_more"
+              size={20}
+              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-on-surface-variant"
+            />
           </div>
 
           {/* Nút Xuất CSV (export-csv) - UCGV08 */}
           <div className="relative">
             <button
-              className="h-11 px-4 bg-primary text-white hover:bg-primary/90 font-label-primary text-sm rounded-lg flex items-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-50"
+              className="flex h-12 cursor-pointer items-center gap-space-xs rounded-xl bg-surface-container-lowest px-space-lg font-label-primary text-label-primary text-on-surface shadow-sm transition-all hover:bg-surface-container disabled:opacity-50"
               data-testid="export-csv"
               disabled={busy !== null}
               type="button"
               onClick={() => setShowExportMenu(!showExportMenu)}
             >
-              <Download className="h-4 w-4" />
+              <MaterialIcon name="download" size={18} className="text-primary" />
               <span>{busy ? "Đang xuất..." : "Xuất CSV"}</span>
-              <ChevronDown className="h-3.5 w-3.5" />
+              <MaterialIcon name="expand_more" size={18} className="text-on-surface-variant" />
             </button>
 
             {showExportMenu && (
-              <div className="absolute right-0 mt-1 w-56 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg z-20 py-1 font-body-sm text-sm">
+              <div className="absolute right-0 z-20 mt-1.5 w-60 rounded-xl border border-outline-variant/30 bg-surface-container-lowest py-1 font-body-sm text-body-sm shadow-lg">
                 <button
-                  className="w-full text-left px-4 py-2 hover:bg-surface-container text-on-surface flex items-center justify-between"
+                  className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-on-surface transition-colors hover:bg-surface-container-low"
                   data-testid="export-profiles"
                   type="button"
                   onClick={() => exportCsv("profiles")}
                 >
                   <span>Hồ sơ từng sinh viên</span>
-                  <span className="text-xs text-on-surface-variant font-mono">.csv</span>
+                  <span className="font-mono text-xs text-on-surface-variant">.csv</span>
                 </button>
                 <button
-                  className="w-full text-left px-4 py-2 hover:bg-surface-container text-on-surface flex items-center justify-between border-t border-outline-variant/50"
+                  className="flex w-full cursor-pointer items-center justify-between border-t border-outline-variant/20 px-4 py-2.5 text-left text-on-surface transition-colors hover:bg-surface-container-low"
                   data-testid="export-distribution"
                   type="button"
                   onClick={() => exportCsv("distribution")}
                 >
                   <span>Phân phối mức CEFR</span>
-                  <span className="text-xs text-on-surface-variant font-mono">.csv</span>
+                  <span className="font-mono text-xs text-on-surface-variant">.csv</span>
                 </button>
               </div>
             )}
@@ -214,91 +223,92 @@ export function ReportsView() {
       ) : dist.isError ? (
         <ErrorBlock error={dist.error} onRetry={() => dist.refetch()} />
       ) : totalStudents === 0 ? (
-        <div className="bg-surface-container-lowest p-space-xl rounded-xl border border-outline-variant text-center">
+        <div className="rounded-xl bg-surface-container-lowest p-space-xl text-center shadow-sm">
           <EmptyBlock text="Chưa có sinh viên nào hoàn thành bài thi trong kỳ này." />
         </div>
       ) : (
         <>
           {/* Key Psychometric Metrics Cards (3 Cards) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-space-md md:grid-cols-3">
             {/* Stat 1: Completed Students */}
             <div
-              className="bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant shadow-sm flex flex-col justify-between"
+              className="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm"
               data-testid="stat-completed"
             >
               <div className="flex items-center justify-between">
                 <span className="font-body-sm text-body-sm text-on-surface-variant">
                   Sinh viên đã hoàn thành
                 </span>
-                <span className="w-9 h-9 rounded-lg bg-surface-container-high text-primary flex items-center justify-center">
-                  <CheckCircle2 className="h-5 w-5 text-primary" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container-high text-primary">
+                  <MaterialIcon name="task_alt" size={20} />
                 </span>
               </div>
-              <div className="mt-4">
-                <div className="flex items-baseline gap-2">
+              <div className="mt-space-md">
+                <div className="flex items-baseline gap-space-xs">
                   <span
-                    className="font-headline-xl text-headline-xl text-on-surface font-bold"
+                    className="font-headline-xl text-headline-xl text-on-surface"
                     data-testid="report-total"
                   >
                     {totalStudents}
                   </span>
-                  <span className="font-body-sm text-on-surface-variant">thí sinh</span>
+                  <span className="font-body-default text-body-default text-on-surface-variant">
+                    thí sinh
+                  </span>
                 </div>
-                <div className="flex items-center justify-between mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  <span>Trạng thái: Hoàn tất chẩn đoán</span>
-                  <span>100%</span>
-                </div>
-                <div className="w-full bg-surface-container h-1.5 rounded-full mt-1.5 overflow-hidden">
-                  <div className="bg-emerald-600 h-full rounded-full" style={{ width: "100%" }} />
-                </div>
+                <p className="mt-space-sm font-body-sm text-body-sm text-on-surface-variant">
+                  Đã hoàn tất bài thi và có kết quả xếp lớp CEFR
+                </p>
               </div>
             </div>
 
             {/* Stat 2: Dominant CEFR Level */}
-            <div className="bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant shadow-sm flex flex-col justify-between">
+            <div className="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
               <div className="flex items-center justify-between">
                 <span className="font-body-sm text-body-sm text-on-surface-variant">
                   Trình độ phổ biến nhất
                 </span>
-                <span className="w-9 h-9 rounded-lg bg-primary-fixed text-primary flex items-center justify-center">
-                  <Brain className="h-5 w-5 text-primary" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-fixed text-primary">
+                  <MaterialIcon name="psychology" size={20} />
                 </span>
               </div>
-              <div className="mt-4">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-headline-xl text-headline-xl text-primary font-bold">
+              <div className="mt-space-md">
+                <div className="flex items-baseline gap-space-sm">
+                  <span className="font-headline-xl text-headline-xl text-primary">
                     {vi.cefrLevel[dominantLevel]}
                   </span>
-                  <span className="font-label-tag text-xs px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant">
-                    {maxCount} thí sinh
+                  <span className="rounded-md bg-surface-container px-2 py-0.5 font-label-tag text-label-tag text-on-surface-variant">
+                    {CEFR_SHORT_LABELS[dominantLevel]}
                   </span>
                 </div>
-                <p className="mt-2 text-xs text-on-surface-variant">
-                  Chiếm {totalStudents > 0 ? ((maxCount / totalStudents) * 100).toFixed(1) : 0}%
-                  tổng quy mô khảo thí
+                <p className="mt-space-sm font-body-sm text-body-sm text-on-surface-variant">
+                  {maxCount} thí sinh · chiếm{" "}
+                  {totalStudents > 0 ? ((maxCount / totalStudents) * 100).toFixed(1) : 0}% quy mô
+                  khảo thí
                 </p>
               </div>
             </div>
 
             {/* Stat 3: Average Theta Ability Score */}
-            <div className="bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant shadow-sm flex flex-col justify-between">
+            <div className="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
               <div className="flex items-center justify-between">
                 <span className="font-body-sm text-body-sm text-on-surface-variant">
                   Điểm năng lực Rasch θ trung bình
                 </span>
-                <span className="w-9 h-9 rounded-lg bg-surface-container-highest text-primary flex items-center justify-center">
-                  <SlidersHorizontal className="h-5 w-5 text-primary" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container-highest text-primary">
+                  <MaterialIcon name="dynamic_form" size={20} />
                 </span>
               </div>
-              <div className="mt-4">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-headline-xl text-headline-xl text-on-surface font-bold">
+              <div className="mt-space-md">
+                <div className="flex items-baseline gap-space-xs">
+                  <span className="font-headline-xl text-headline-xl text-on-surface">
                     {dist.data.averageTheta >= 0 ? "+" : ""}
                     {dist.data.averageTheta.toFixed(2)}
                   </span>
-                  <span className="font-body-sm text-on-surface-variant">logit</span>
+                  <span className="font-title-question text-title-question font-normal text-on-surface-variant">
+                    logit
+                  </span>
                 </div>
-                <p className="mt-2 text-xs text-on-surface-variant">
+                <p className="mt-space-sm font-body-sm text-body-sm text-on-surface-variant">
                   Thang đo chuẩn hóa IRT Rasch [-4.0, +4.0]
                 </p>
               </div>
@@ -307,25 +317,25 @@ export function ReportsView() {
 
           {/* Section: CEFR Level Distribution Card */}
           <section
-            className="bg-surface-container-lowest rounded-xl border border-outline-variant shadow-sm p-space-lg"
+            className="rounded-xl bg-surface-container-lowest p-space-lg shadow-sm"
             data-testid="cefr-distribution"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-space-lg border-b border-outline-variant/60">
+            <div className="flex flex-col justify-between gap-space-md pb-space-lg sm:flex-row sm:items-center">
               <div>
-                <h2 className="font-headline-md text-headline-md text-on-surface font-semibold">
+                <h2 className="font-headline-md text-headline-md text-on-surface">
                   Phân phối trình độ CEFR
                 </h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                <p className="mt-0.5 font-body-sm text-body-sm text-on-surface-variant">
                   Tỷ lệ học viên theo 6 bậc đo lường chuẩn hóa Châu Âu
                 </p>
               </div>
 
               {/* View switcher: Biểu đồ | Bảng */}
-              <div className="flex items-center bg-surface-container p-1 rounded-lg self-start sm:self-auto">
+              <div className="flex items-center self-start rounded-lg bg-surface-container-high p-1 sm:self-auto">
                 <button
-                  className={`px-3 py-1.5 rounded-md font-label-primary text-xs transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-md px-space-md py-1.5 font-label-primary text-label-primary transition-all ${
                     distViewMode === "chart"
-                      ? "bg-surface-container-lowest text-primary shadow-sm font-semibold"
+                      ? "bg-surface-container-lowest font-semibold text-primary shadow-sm"
                       : "text-on-surface-variant hover:text-on-surface"
                   }`}
                   id="btn-chart-view"
@@ -333,13 +343,13 @@ export function ReportsView() {
                   type="button"
                   onClick={() => setDistViewMode("chart")}
                 >
-                  <BarChart3 className="h-4 w-4" />
+                  <MaterialIcon name="bar_chart" size={16} />
                   <span>Biểu đồ</span>
                 </button>
                 <button
-                  className={`px-3 py-1.5 rounded-md font-label-primary text-xs transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-md px-space-md py-1.5 font-label-primary text-label-primary transition-all ${
                     distViewMode === "table"
-                      ? "bg-surface-container-lowest text-primary shadow-sm font-semibold"
+                      ? "bg-surface-container-lowest font-semibold text-primary shadow-sm"
                       : "text-on-surface-variant hover:text-on-surface"
                   }`}
                   id="btn-table-view"
@@ -347,7 +357,7 @@ export function ReportsView() {
                   type="button"
                   onClick={() => setDistViewMode("table")}
                 >
-                  <TableIcon className="h-4 w-4" />
+                  <MaterialIcon name="table_rows" size={16} />
                   <span>Bảng số liệu</span>
                 </button>
               </div>
@@ -355,9 +365,9 @@ export function ReportsView() {
 
             {/* Visual View */}
             {distViewMode === "chart" ? (
-              <div className="space-y-6 pt-4">
+              <div className="space-y-space-md">
                 {/* Multi-segment preview bar */}
-                <div className="w-full h-6 rounded-lg overflow-hidden flex bg-surface-container shadow-inner">
+                <div className="flex h-8 w-full overflow-hidden rounded-lg bg-surface-container shadow-inner">
                   {CEFR_LEVELS.map((lvl) => {
                     const count = dist.data.cefrDistribution[lvl] ?? 0;
                     const pct = totalStudents > 0 ? (count / totalStudents) * 100 : 0;
@@ -365,10 +375,10 @@ export function ReportsView() {
                     return (
                       <div
                         key={lvl}
-                        className="h-full relative group transition-all"
+                        className="relative h-full transition-all"
                         style={{
                           width: `${pct}%`,
-                          backgroundColor: CEFR_COLORS[lvl],
+                          backgroundColor: CEFR_COLORS[lvl].bg,
                         }}
                         title={`${vi.cefrLevel[lvl]}: ${pct.toFixed(1)}% (${count} SV)`}
                       />
@@ -377,36 +387,75 @@ export function ReportsView() {
                 </div>
 
                 {/* Individual Level Progress Bars Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 pt-2">
+                <div className="grid grid-cols-1 gap-x-space-xl gap-y-space-md pt-space-xs md:grid-cols-2">
                   {CEFR_LEVELS.map((lvl) => {
                     const count = dist.data.cefrDistribution[lvl] ?? 0;
                     const pct = totalStudents > 0 ? (count / totalStudents) * 100 : 0;
+                    const isDominant = lvl === dominantLevel && count > 0;
                     return (
-                      <div key={lvl} className="flex flex-col gap-1.5">
+                      <div
+                        key={lvl}
+                        className={
+                          isDominant
+                            ? "-m-space-xs flex flex-col gap-1.5 rounded-lg bg-surface-container-high/40 p-space-xs"
+                            : "flex flex-col gap-1.5"
+                        }
+                      >
                         <div className="flex items-center justify-between font-body-sm text-body-sm">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-space-xs">
                             <span
-                              className="w-3 h-3 rounded-sm shrink-0"
-                              style={{ backgroundColor: CEFR_COLORS[lvl] }}
+                              className="h-3 w-3 shrink-0 rounded-sm"
+                              style={{ backgroundColor: CEFR_COLORS[lvl].bg }}
                             />
-                            <span className="font-semibold text-on-surface">
+                            <span
+                              className={
+                                isDominant
+                                  ? "font-semibold text-primary"
+                                  : "font-semibold text-on-surface"
+                              }
+                            >
                               {vi.cefrLevel[lvl]}
                             </span>
-                            <span className="text-xs text-on-surface-variant">
-                              ({CEFR_DESCRIPTIONS[lvl]})
+                            <span
+                              className={
+                                isDominant ? "font-medium text-primary" : "text-on-surface-variant"
+                              }
+                            >
+                              ({CEFR_SHORT_LABELS[lvl]})
+                            </span>
+                            {isDominant && (
+                              <span className="ml-1 rounded bg-primary px-1.5 py-0.5 font-label-tag text-[11px] text-on-primary">
+                                Cao nhất
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-space-sm font-label-primary text-body-sm">
+                            <span
+                              className={
+                                isDominant
+                                  ? "font-bold text-primary"
+                                  : "font-semibold text-on-surface"
+                              }
+                            >
+                              {count} sinh viên
+                            </span>
+                            <span
+                              className={
+                                isDominant
+                                  ? "font-semibold text-primary"
+                                  : "font-normal text-on-surface-variant"
+                              }
+                            >
+                              {pct.toFixed(1)}%
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 font-label-primary text-xs">
-                            <span className="text-on-surface font-semibold">{count} SV</span>
-                            <span className="text-on-surface-variant">{pct.toFixed(1)}%</span>
-                          </div>
                         </div>
-                        <div className="w-full bg-surface-container h-2 rounded-full overflow-hidden">
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-container">
                           <div
                             className="h-full rounded-full transition-all duration-500"
                             style={{
                               width: `${pct}%`,
-                              backgroundColor: CEFR_COLORS[lvl],
+                              backgroundColor: CEFR_COLORS[lvl].bg,
                             }}
                           />
                         </div>
@@ -414,51 +463,74 @@ export function ReportsView() {
                     );
                   })}
                 </div>
-
-                {/* Recharts BarChart */}
-                <div aria-label={vi.reports.distribution} className="h-56 w-full pt-4" role="img">
-                  <ResponsiveContainer height="100%" minWidth={0} width="100%">
-                    <BarChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="name" />
-                      <YAxis allowDecimals={false} />
-                      <Tooltip />
-                      <Bar dataKey="count" fill="var(--color-primary)" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
               </div>
             ) : (
               /* Data Table View */
-              <div className="overflow-x-auto pt-4">
-                <table className="w-full text-left font-body-default text-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left font-body-default text-body-default">
                   <thead>
-                    <tr className="bg-surface-container-low text-on-surface-variant font-label-tag text-xs font-semibold">
-                      <th className="py-3 px-4 rounded-l-lg">CẤP ĐỘ CEFR</th>
-                      <th className="py-3 px-4">SỐ LƯỢNG SINH VIÊN</th>
-                      <th className="py-3 px-4">TỈ LỆ CHIẾM</th>
-                      <th className="py-3 px-4 rounded-r-lg">GHI CHÚ HỌC THUẬT</th>
+                    <tr className="bg-surface-container font-label-tag text-label-tag text-on-surface-variant">
+                      <th className="rounded-l-lg px-space-md py-3">CẤP ĐỘ CEFR</th>
+                      <th className="px-space-md py-3">SỐ LƯỢNG SINH VIÊN</th>
+                      <th className="px-space-md py-3">TỈ LỆ CHIẾM</th>
+                      <th className="rounded-r-lg px-space-md py-3">GHI CHÚ HỌC THUẬT</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-surface-container text-sm">
+                  <tbody className="divide-y divide-surface-container">
                     {CEFR_LEVELS.map((lvl) => {
                       const count = dist.data.cefrDistribution[lvl] ?? 0;
                       const pct =
                         totalStudents > 0 ? ((count / totalStudents) * 100).toFixed(1) : "0.0";
+                      const isDominant = lvl === dominantLevel && count > 0;
                       return (
-                        <tr key={lvl} className="hover:bg-surface-container-low transition-colors">
-                          <td className="py-3 px-4 flex items-center gap-2">
+                        <tr
+                          key={lvl}
+                          className={
+                            isDominant
+                              ? "bg-surface-container-high/40 transition-colors hover:bg-surface-container-high/60"
+                              : "transition-colors hover:bg-surface-container-low"
+                          }
+                        >
+                          <td className="flex items-center gap-2 px-space-md py-3">
                             <span
-                              className="w-3 h-3 rounded-sm shrink-0"
-                              style={{ backgroundColor: CEFR_COLORS[lvl] }}
+                              className="h-3 w-3 shrink-0 rounded-sm"
+                              style={{ backgroundColor: CEFR_COLORS[lvl].bg }}
                             />
-                            <span className="font-semibold text-on-surface">
+                            <span
+                              className={
+                                isDominant
+                                  ? "font-bold text-primary"
+                                  : "font-semibold text-on-surface"
+                              }
+                            >
                               {vi.cefrLevel[lvl]}
                             </span>
                           </td>
-                          <td className="py-3 px-4 font-semibold text-on-surface">{count}</td>
-                          <td className="py-3 px-4 text-on-surface">{pct}%</td>
-                          <td className="py-3 px-4 text-on-surface-variant">
+                          <td
+                            className={
+                              isDominant
+                                ? "px-space-md py-3 font-bold text-primary"
+                                : "px-space-md py-3 font-semibold text-on-surface"
+                            }
+                          >
+                            {count}
+                          </td>
+                          <td
+                            className={
+                              isDominant
+                                ? "px-space-md py-3 font-semibold text-primary"
+                                : "px-space-md py-3 text-on-surface"
+                            }
+                          >
+                            {pct}%
+                          </td>
+                          <td
+                            className={
+                              isDominant
+                                ? "px-space-md py-3 font-medium text-primary"
+                                : "px-space-md py-3 text-on-surface-variant"
+                            }
+                          >
                             {CEFR_DESCRIPTIONS[lvl]}
                           </td>
                         </tr>
@@ -470,144 +542,96 @@ export function ReportsView() {
             )}
           </section>
 
-          {/* Section: Error Patterns & Pedagogical Interventions */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Card 1: Error Pattern Table (8 cols) */}
-            <section
-              className="lg:col-span-8 bg-surface-container-lowest rounded-xl border border-outline-variant shadow-sm p-space-lg"
-              data-testid="error-pattern-table"
-            >
-              <div className="flex items-center justify-between pb-space-md border-b border-outline-variant/60">
-                <div>
-                  <h2 className="font-headline-md text-headline-md text-on-surface font-semibold">
-                    Phân tích chủ đề sai nhiều nhất
-                  </h2>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                    Xác định các lỗ hổng kiến thức cốt lõi dựa trên tỉ lệ phản hồi không chính xác
-                  </p>
-                </div>
-                <span className="w-8 h-8 rounded-full bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center text-amber-600">
-                  <AlertTriangle className="h-4 w-4" />
-                </span>
-              </div>
-
-              {errs.isPending ? (
-                <LoadingBlock rows={3} />
-              ) : errs.isError ? (
-                <ErrorBlock error={errs.error} onRetry={() => errs.refetch()} />
-              ) : !errs.data || errs.data.length === 0 ? (
-                <div className="py-8 text-center text-sm text-on-surface-variant">
-                  Chưa ghi nhận lỗi sai phổ biến nào cho phạm vi này.
-                </div>
-              ) : (
-                <div className="overflow-x-auto pt-4">
-                  <table
-                    className="w-full text-left font-body-default text-sm border-collapse"
-                    data-testid="error-patterns"
-                  >
-                    <thead>
-                      <tr className="bg-surface-container-low text-on-surface-variant font-label-tag text-xs font-semibold">
-                        <th className="py-3 px-4 rounded-l-lg">CHỦ ĐỀ KIẾN THỨC</th>
-                        <th className="py-3 px-3">PHÂN LOẠI</th>
-                        <th className="py-3 px-3 text-center">TỈ LỆ SAI</th>
-                        <th className="py-3 px-3 text-center">SỐ LƯỢNG</th>
-                        <th className="py-3 px-4 text-right rounded-r-lg">MỨC ĐỘ</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-surface-container font-body-sm text-sm">
-                      {errs.data.map((item) => {
-                        const isSevere = item.errorRate >= 60;
-                        const isMedium = item.errorRate >= 35 && item.errorRate < 60;
-                        return (
-                          <tr
-                            key={item.topicTag}
-                            className="hover:bg-surface-container-low transition-colors"
-                          >
-                            <td className="py-3.5 px-4 font-semibold text-on-surface">
-                              {TOPIC_LABELS[item.topicTag] ?? item.topicTag}
-                            </td>
-                            <td className="py-3.5 px-3">
-                              <span className="px-2 py-0.5 rounded bg-surface-container text-xs text-on-surface-variant">
-                                {item.skill === "VOCABULARY" ? "Từ vựng" : "Ngữ pháp"}
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-3 text-center font-bold text-error">
-                              {item.errorRate}%
-                            </td>
-                            <td className="py-3.5 px-3 text-center text-on-surface">
-                              {item.studentCount} SV
-                            </td>
-                            <td className="py-3.5 px-4 text-right">
-                              <span
-                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                  isSevere
-                                    ? "bg-error-container text-on-error-container font-semibold"
-                                    : isMedium
-                                      ? "bg-surface-container-high text-primary font-semibold"
-                                      : "bg-secondary-container text-on-secondary-container"
-                                }`}
-                              >
-                                {isSevere ? "Nghiêm trọng" : isMedium ? "Trung bình" : "Nhẹ"}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-
-            {/* Card 2: AI Pedagogical Interventions (4 cols) */}
-            <section className="lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant shadow-sm p-space-lg flex flex-col justify-between">
+          {/* Section: Error Patterns Table (Full 12 cols — không chèn khuyến nghị hardcode giả) */}
+          <section
+            className="rounded-xl bg-surface-container-lowest p-space-lg shadow-sm"
+            data-testid="error-pattern-table"
+          >
+            <div className="flex items-center justify-between pb-space-md">
               <div>
-                <div className="flex items-center gap-2 pb-3 border-b border-outline-variant/60">
-                  <Lightbulb className="h-5 w-5 text-amber-500" />
-                  <h3 className="font-headline-md text-base font-semibold text-on-surface">
-                    Đề xuất can thiệp sư phạm
-                  </h3>
-                </div>
-                <p className="text-xs text-on-surface-variant mt-3 leading-relaxed">
-                  Dựa trên mẫu sai sót phổ biến của toàn bộ thí sinh trong kỳ:
+                <h2 className="font-headline-md text-headline-md text-on-surface">
+                  Phân tích chủ đề sai nhiều nhất
+                </h2>
+                <p className="mt-0.5 font-body-sm text-body-sm text-on-surface-variant">
+                  Xác định các lỗ hổng kiến thức cốt lõi dựa trên tỉ lệ phản hồi không chính xác
                 </p>
-                <ul className="mt-3 space-y-2.5 text-xs text-on-surface">
-                  <li className="flex items-start gap-2 bg-surface-container-low p-2.5 rounded-lg">
-                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                    <span>
-                      Tổ chức 2 buổi chuyên đề bổ trợ về cụm từ cố định và cấu trúc câu điều kiện
-                      nâng cao.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2 bg-surface-container-low p-2.5 rounded-lg">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>
-                      Phân bổ thêm bài tập trắc nghiệm vi mô (micro-practice) cho nhóm đạt trình độ
-                      A2 và B1.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2 bg-surface-container-low p-2.5 rounded-lg">
-                    <CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
-                    <span>
-                      Khuyến nghị sinh viên xem kỹ phần giải thích chi tiết câu sai từ mô hình AI
-                      Explainer.
-                    </span>
-                  </li>
-                </ul>
               </div>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
+                <MaterialIcon name="warning" size={18} />
+              </span>
+            </div>
 
-              <div className="pt-4 mt-4 border-t border-outline-variant/60">
-                <Button
-                  className="w-full"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => exportCsv("profiles")}
-                >
-                  Tải danh sách chi tiết (CSV)
-                </Button>
+            {errs.isPending ? (
+              <LoadingBlock rows={3} />
+            ) : errs.isError ? (
+              <ErrorBlock error={errs.error} onRetry={() => errs.refetch()} />
+            ) : !errs.data || errs.data.length === 0 ? (
+              <div className="py-8 text-center font-body-default text-body-default text-on-surface-variant">
+                Chưa ghi nhận lỗi sai phổ biến nào cho phạm vi này.
               </div>
-            </section>
-          </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table
+                  className="w-full border-collapse text-left font-body-default text-body-default"
+                  data-testid="error-patterns"
+                >
+                  <thead>
+                    <tr className="bg-surface-container-low font-label-tag text-label-tag text-on-surface-variant">
+                      <th className="rounded-l-lg px-space-md py-3">CHỦ ĐỀ KIẾN THỨC</th>
+                      <th className="px-space-sm py-3">PHÂN LOẠI</th>
+                      <th className="px-space-sm py-3 text-center">TỈ LỆ SAI</th>
+                      <th className="px-space-sm py-3 text-center">SỐ LƯỢNG</th>
+                      <th className="rounded-r-lg px-space-md py-3 text-right">MỨC ĐỘ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-surface-container font-body-sm text-body-sm">
+                    {errs.data.map((item) => {
+                      const isSevere = item.errorRate >= 60;
+                      const isMedium = item.errorRate >= 35 && item.errorRate < 60;
+                      return (
+                        <tr
+                          key={item.topicTag}
+                          className="transition-colors hover:bg-surface-container-low"
+                        >
+                          <td className="px-space-md py-3.5 font-semibold text-on-surface">
+                            {formatTopicLabel(item.topicTag)}
+                          </td>
+                          <td className="px-space-sm py-3.5">
+                            <span className="rounded bg-surface-container px-2 py-0.5 font-label-tag text-label-tag text-on-surface-variant">
+                              {item.skill === "VOCABULARY" ? "Từ vựng" : "Ngữ pháp"}
+                            </span>
+                          </td>
+                          <td
+                            className={`px-space-sm py-3.5 text-center font-bold ${
+                              isSevere ? "text-error" : isMedium ? "text-amber-700" : "text-teal"
+                            }`}
+                          >
+                            {item.errorRate}%
+                          </td>
+                          <td className="px-space-sm py-3.5 text-center text-on-surface">
+                            {item.studentCount} SV
+                          </td>
+                          <td className="px-space-md py-3.5 text-right">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-label-tag text-label-tag ${
+                                isSevere
+                                  ? "bg-error-container text-on-error-container"
+                                  : isMedium
+                                    ? "bg-amber-100 text-amber-900"
+                                    : "bg-secondary-container text-on-secondary-container"
+                              }`}
+                            >
+                              {isSevere ? "Nghiêm trọng" : isMedium ? "Trung bình" : "Nhẹ"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>

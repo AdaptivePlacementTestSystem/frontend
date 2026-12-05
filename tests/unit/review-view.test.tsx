@@ -126,10 +126,12 @@ describe("S06 - ReviewView Component", () => {
     fireEvent.click(screen.getByRole("button", { name: /Ngữ pháp \(1\)/i }));
     expect(screen.queryByTestId("review-item-1")).not.toBeInTheDocument();
     expect(screen.getByTestId("review-item-2")).toBeInTheDocument();
-    // Mở accordion câu 2 nếu đang đóng để kiểm tra fallback
+    // Mở accordion câu 2 nếu đang đóng để kiểm tra fallback và màu nhãn 'Bạn đã chọn' khi trả lời đúng
     if (!screen.queryByTestId("no-explanation-2")) {
       fireEvent.click(screen.getByText("Grammar correct without explanation"));
     }
+    expect(screen.getByTestId("chosen-mark")).toHaveClass("text-primary");
+    expect(screen.getByTestId("chosen-mark")).not.toHaveClass("text-error");
     expect(screen.getByTestId("no-explanation-2")).toHaveTextContent(
       "Câu này chưa có giải thích chi tiết từ hệ thống.",
     );

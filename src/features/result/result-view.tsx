@@ -2,11 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import { getResult } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/errors";
 import { vi } from "@/messages/vi";
 import { ResultCard } from "./result-card";
-import { Loader2 } from "lucide-react";
 
 export function ResultView({ sessionId }: { sessionId: string }) {
   const q = useQuery({
@@ -25,11 +25,11 @@ export function ResultView({ sessionId }: { sessionId: string }) {
       return (
         <div
           data-testid="result-pending"
-          className="flex flex-col items-center justify-center py-16 text-center space-y-3"
+          className="flex flex-col items-center justify-center space-y-3 py-16 text-center"
         >
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <MaterialIcon name="progress_activity" size={32} className="animate-spin text-primary" />
           <p className="text-base font-medium text-on-surface">{vi.result.pending}</p>
-          <p className="text-xs text-on-surface-variant">
+          <p className="text-body-sm text-on-surface-variant">
             Hệ thống đang tổng hợp dữ liệu và sinh phân tích năng lực từ thuật toán CAT...
           </p>
         </div>

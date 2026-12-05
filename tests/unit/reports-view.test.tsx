@@ -157,12 +157,13 @@ describe("ReportsView với dữ liệu backend thật", () => {
     expect(api.downloadCsv).toHaveBeenCalledWith("profiles", undefined);
   });
 
-  it("hiển thị bảng mô hình sai sót (error-pattern-table)", async () => {
+  it("hiển thị bảng mô hình sai sót (error-pattern-table) và không chèn khuyến nghị hardcode giả", async () => {
     renderView();
 
     await screen.findByTestId("error-pattern-table");
     expect(screen.getByText("Mệnh đề quan hệ (Relative Clauses)")).toBeInTheDocument();
     expect(screen.getByText("75%")).toBeInTheDocument();
     expect(screen.getByText("12 SV")).toBeInTheDocument();
+    expect(screen.queryByText(/Đề xuất can thiệp sư phạm/i)).not.toBeInTheDocument();
   });
 });

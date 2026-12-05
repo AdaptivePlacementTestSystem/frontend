@@ -145,4 +145,11 @@ describe("S05 - ResultCard Component", () => {
     expect(reviewLink).toHaveAttribute("href", "/student/results/sess-123/review");
     expect(reviewLink).toHaveTextContent("Xem giải thích chi tiết đáp án");
   });
+
+  it("cụm 'Bạn ở đây' dùng chữ trắng (text-on-primary) trên nền bg-primary khớp mẫu Stitch", () => {
+    render(<ResultCard result={mockResult} />);
+    const marker = screen.getByTestId("cefr-position-marker");
+    expect(marker).toHaveTextContent("Bạn ở đây");
+    expect(marker).toHaveClass("bg-primary", "text-on-primary");
+  });
 });

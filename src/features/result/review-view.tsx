@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { getReview } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/errors";
@@ -12,21 +13,25 @@ import { OPTION_KEYS, type OptionKey, type ReviewEntry } from "@/lib/api/types";
 import { parseExplanation } from "@/lib/explanation";
 import { vi } from "@/messages/vi";
 import { cn } from "@/lib/utils";
-import {
-  ArrowLeft,
-  XCircle,
-  Lightbulb,
-  Check,
-  User,
-  ChevronDown,
-  ChevronUp,
-  HelpCircle,
-  BarChart3,
-  CheckCircle,
-  BadgeCheck,
-} from "lucide-react";
 
 type FilterType = "all" | "wrong" | "vocab" | "grammar";
+
+function renderStemWithBlanks(text: string): ReactNode {
+  const parts = text.split(/(_{3,})/g);
+  if (parts.length === 1) return text;
+  return parts.map((part, idx) =>
+    /^_{3,}$/.test(part) ? (
+      <span
+        key={idx}
+        className="mx-1 inline-block rounded bg-surface-container-high px-2 py-0.5 font-semibold text-primary-container"
+      >
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
 
 function ExplanationPanel({ entry, index }: { entry: ReviewEntry; index: number }) {
   const exp = parseExplanation(entry.explanation);
@@ -34,9 +39,9 @@ function ExplanationPanel({ entry, index }: { entry: ReviewEntry; index: number 
     return (
       <div
         data-testid={`no-explanation-${index}`}
-        className="rounded-xl bg-surface-container-low p-space-md text-xs sm:text-sm text-on-surface-variant flex items-center gap-2.5 italic border border-outline-variant/20"
+        className="flex items-center gap-3 rounded-xl bg-surface-container-low p-space-md text-body-default text-on-surface-variant italic"
       >
-        <HelpCircle className="h-4 w-4 text-outline shrink-0" />
+        <MaterialIcon name="info" size={20} className="shrink-0 text-outline" />
         <span>Câu này chưa có giải thích chi tiết từ hệ thống.</span>
       </div>
     );
@@ -45,35 +50,39 @@ function ExplanationPanel({ entry, index }: { entry: ReviewEntry; index: number 
   return (
     <div
       data-testid={`review-explanation-${index}`}
-      className="rounded-xl bg-surface-container-low p-space-md sm:p-space-lg flex flex-col gap-space-xs border border-outline-variant/20"
+      className="flex flex-col gap-space-xs rounded-xl bg-surface-container-low p-space-md sm:p-space-lg"
     >
-      <div className="flex items-center gap-2 text-primary-container font-semibold text-sm">
-        <Lightbulb className="h-4 w-4 text-primary shrink-0" />
-        <span>Giải thích chi tiết từ AI</span>
+      <div className="flex items-center gap-2 text-primary-container">
+        <MaterialIcon name="lightbulb" size={20} className="shrink-0 text-primary-container" />
+        <span className="font-label-primary text-label-primary font-semibold">
+          Giải thích chi tiết từ AI
+        </span>
       </div>
 
       {exp.general && (
         <p
           data-testid="explanation-general"
-          className="text-sm text-on-surface leading-relaxed mt-1"
+          className="mt-1 font-body-default text-body-default leading-relaxed text-on-surface"
         >
           {exp.general}
         </p>
       )}
 
       {/* Chi tiết từng phương án nếu có */}
-      <div className="space-y-1.5 pt-2">
-        {OPTION_KEYS.filter((k) => exp.options[k]).map((k) => (
-          <div
-            key={k}
-            data-testid={`explanation-option-${k}`}
-            className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/15 text-xs sm:text-sm text-on-surface-variant flex items-start gap-2.5"
-          >
-            <span className="font-bold text-primary shrink-0 w-4">{k}:</span>
-            <span className="leading-relaxed">{exp.options[k]}</span>
-          </div>
-        ))}
-      </div>
+      {OPTION_KEYS.some((k) => exp.options[k]) && (
+        <div className="mt-1 space-y-1.5">
+          {OPTION_KEYS.filter((k) => exp.options[k]).map((k) => (
+            <div
+              key={k}
+              data-testid={`explanation-option-${k}`}
+              className="flex items-start gap-2.5 rounded-lg bg-surface-container-lowest p-3 font-body-sm text-body-sm text-on-surface-variant"
+            >
+              <span className="w-4 shrink-0 font-bold text-primary">{k}:</span>
+              <span className="leading-relaxed">{exp.options[k]}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -104,11 +113,11 @@ export function ReviewView({
   const backBtn = (
     <Button
       asChild
-      variant="outline"
-      className="h-10 px-4 rounded-xl font-semibold border-outline-variant/30 hover:bg-surface-container-low transition-colors"
+      variant="ghost"
+      className="flex h-11 items-center justify-center gap-2 rounded-lg bg-surface-container-low px-6 font-label-primary text-label-primary text-on-surface transition-colors hover:bg-surface-container"
     >
       <Link href={`/student/results/${sessionId}`}>
-        <ArrowLeft className="mr-2 h-4 w-4" />
+        <MaterialIcon name="arrow_back" size={18} />
         <span>Quay lại kết quả</span>
       </Link>
     </Button>
@@ -119,13 +128,20 @@ export function ReviewView({
   if (q.isError) {
     if (q.error instanceof ApiError && q.error.code === "REVIEW_DISABLED") {
       return (
-        <div className={cn("w-full space-y-5", !embedded && "mx-auto max-w-[800px] py-6")}>
+        <div
+          className={cn(
+            "w-full space-y-5",
+            !embedded && "mx-auto max-w-[800px] px-margin-mobile py-6 md:px-margin",
+          )}
+        >
           <Alert
             data-testid="review-disabled"
-            className="rounded-xl border-amber-500/30 bg-amber-50 text-amber-900 p-5 shadow-sm"
+            className="rounded-xl border-amber-500/30 bg-amber-50 p-5 text-amber-900 shadow-sm"
           >
             <AlertTitle className="text-base font-bold">{vi.review.disabledTitle}</AlertTitle>
-            <AlertDescription className="text-sm mt-1">{vi.review.disabledBody}</AlertDescription>
+            <AlertDescription className="mt-1 text-body-default">
+              {vi.review.disabledBody}
+            </AlertDescription>
           </Alert>
           {!embedded && backBtn}
         </div>
@@ -150,127 +166,113 @@ export function ReviewView({
   return (
     <div
       className={cn(
-        "w-full flex flex-col gap-space-lg",
-        !embedded && "max-w-[800px] mx-auto px-margin-mobile md:px-margin py-space-lg",
+        "flex w-full flex-col gap-space-lg",
+        !embedded && "mx-auto max-w-[800px] px-margin-mobile py-space-lg md:px-margin",
       )}
     >
       {/* 1. Header Navigation & Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-sm">
+      <div className="flex flex-col gap-space-sm sm:flex-row sm:items-center sm:justify-between">
         {!embedded ? (
           <Link
             href={`/student/results/${sessionId}`}
-            className="inline-flex items-center gap-space-xs text-primary-container font-medium hover:underline group w-fit text-sm"
+            className="group inline-flex w-fit items-center gap-space-xs font-label-primary text-label-primary text-primary-container hover:underline"
           >
-            <ArrowLeft className="w-4 h-4 mr-1 transition-transform group-hover:-translate-x-1" />
+            <MaterialIcon
+              name="arrow_back"
+              size={18}
+              className="transition-transform group-hover:-translate-x-1"
+            />
             <span>Quay lại kết quả</span>
           </Link>
         ) : (
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Bảng tra cứu câu hỏi & lời giải
+          <span className="font-label-tag text-label-tag tracking-wider text-on-surface-variant uppercase">
+            Bảng tra cứu câu hỏi &amp; lời giải
           </span>
         )}
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-medium w-fit">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-surface-container-high px-3 py-1 font-label-tag text-label-tag text-on-surface-variant">
+          <span className="h-2 w-2 rounded-full bg-teal" />
           Mã phiên: {sessionId.slice(0, 8)}...
         </span>
       </div>
 
       {/* 2. Title & Context Metadata */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">
+        <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
           Xem lại bài thi
         </h1>
-        <p className="text-sm text-on-surface-variant">
-          Chi tiết từng câu hỏi thích ứng CAT, đối chuẩn đáp án và giải thích chuyên sâu từ AI.
+        <p className="font-body-default text-body-default text-on-surface-variant">
+          Chi tiết từng câu hỏi thích ứng CAT, đối chiếu đáp án và giải thích chuyên sâu từ AI.
         </p>
       </div>
 
       {/* 3. Overview Performance Banner (Stitch UI) */}
-      <div className="bg-surface-container-lowest rounded-xl p-space-md sm:p-space-lg shadow-sm flex flex-col sm:flex-row items-center justify-between gap-space-md border border-outline-variant/20">
-        <div className="flex items-center gap-space-md w-full sm:w-auto">
-          <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary-container shrink-0">
-            <BarChart3 className="w-6 h-6 text-primary" />
+      <div className="flex flex-col items-center justify-between gap-space-md rounded-xl bg-surface-container-lowest p-space-md shadow-sm sm:flex-row sm:p-space-lg">
+        <div className="flex w-full items-center gap-space-md sm:w-auto">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-primary-container">
+            <MaterialIcon name="analytics" size={28} />
           </div>
           <div>
-            <div className="text-xl font-bold text-on-surface">
+            <div className="font-headline-md text-headline-md font-bold text-on-surface">
               {entries.length} / {entries.length} Câu
             </div>
-            <div className="text-xs text-on-surface-variant">
+            <div className="font-body-sm text-body-sm text-on-surface-variant">
               Tổng số câu hỏi thích ứng đã hoàn tất
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-space-md w-full sm:w-auto justify-start sm:justify-end">
-          <div className="flex items-center gap-2 bg-surface-container-low px-3.5 py-2 rounded-lg border border-outline-variant/15">
-            <CheckCircle className="w-5 h-5 text-emerald-600" />
-            <span className="text-sm font-bold text-on-surface">{correctCount}</span>
-            <span className="text-xs text-on-surface-variant">Đúng</span>
+        <div className="flex w-full items-center justify-start gap-space-md sm:w-auto sm:justify-end">
+          <div className="flex items-center gap-2 rounded-lg bg-surface-container-low px-3.5 py-2">
+            <MaterialIcon name="check_circle" size={20} className="text-teal" />
+            <span className="font-label-primary text-label-primary font-semibold text-on-surface">
+              {correctCount}
+            </span>
+            <span className="font-body-sm text-body-sm text-on-surface-variant">Đúng</span>
           </div>
-          <div className="flex items-center gap-2 bg-surface-container-low px-3.5 py-2 rounded-lg border border-outline-variant/15">
-            <XCircle className="w-5 h-5 text-error" />
-            <span className="text-sm font-bold text-on-surface">{wrongCount}</span>
-            <span className="text-xs text-on-surface-variant">Sai</span>
+          <div className="flex items-center gap-2 rounded-lg bg-surface-container-low px-3.5 py-2">
+            <MaterialIcon name="cancel" size={20} className="text-error" />
+            <span className="font-label-primary text-label-primary font-semibold text-on-surface">
+              {wrongCount}
+            </span>
+            <span className="font-body-sm text-body-sm text-on-surface-variant">Sai</span>
           </div>
         </div>
       </div>
 
       {/* 4. Filter Buttons Bar (Stitch UI) */}
       <div
-        className="flex flex-wrap items-center gap-1.5 sm:gap-2 bg-surface-container-low p-1.5 rounded-xl border border-outline-variant/20"
+        className="flex flex-wrap items-center gap-space-xs rounded-xl bg-surface-container-low p-1.5 sm:gap-space-sm"
         data-testid="review-filter"
       >
-        <button
-          type="button"
-          onClick={() => setFilter("all")}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-            filter === "all"
-              ? "bg-primary-container text-white shadow-xs"
-              : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
-          }`}
-        >
-          Tất cả ({entries.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setFilter("wrong")}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-            filter === "wrong"
-              ? "bg-primary-container text-white shadow-xs"
-              : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
-          }`}
-        >
-          Chỉ câu sai ({wrongCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => setFilter("vocab")}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-            filter === "vocab"
-              ? "bg-primary-container text-white shadow-xs"
-              : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
-          }`}
-        >
-          Từ vựng ({vocabCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => setFilter("grammar")}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-            filter === "grammar"
-              ? "bg-primary-container text-white shadow-xs"
-              : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
-          }`}
-        >
-          Ngữ pháp ({grammarCount})
-        </button>
+        {(
+          [
+            { key: "all", label: `Tất cả (${entries.length})` },
+            { key: "wrong", label: `Chỉ câu sai (${wrongCount})` },
+            { key: "vocab", label: `Từ vựng (${vocabCount})` },
+            { key: "grammar", label: `Ngữ pháp (${grammarCount})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setFilter(tab.key)}
+            className={cn(
+              "cursor-pointer rounded-lg px-4 py-2 font-label-tag text-label-tag transition-all",
+              filter === tab.key
+                ? "bg-primary-container text-on-primary shadow-sm"
+                : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* 5. Question Review List (Stitch UI Accordion) */}
       {entries.length === 0 ? (
-        <Alert className="rounded-xl border p-4 bg-surface-container-low/50">
-          <HelpCircle className="h-4 w-4 text-muted-foreground" />
-          <AlertDescription className="text-sm text-on-surface-variant">
+        <Alert className="rounded-xl border bg-surface-container-low/50 p-4">
+          <MaterialIcon name="info" size={18} className="text-outline" />
+          <AlertDescription className="text-body-default text-on-surface-variant">
             Chưa có dữ liệu câu hỏi hoặc câu trả lời nào cho phiên thi này.
           </AlertDescription>
         </Alert>
@@ -285,58 +287,62 @@ export function ReviewView({
               <article
                 key={`review-${entryOrder}-${idx}`}
                 data-testid={`review-item-${entryOrder}`}
-                className="bg-surface-container-lowest rounded-xl shadow-xs overflow-hidden transition-all duration-200 border border-outline-variant/30"
+                className="overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm transition-all duration-200"
               >
                 {/* Accordion Header */}
                 <header
                   onClick={() => toggleAccordion(entryOrder)}
-                  className="p-space-md sm:p-space-lg flex items-center justify-between cursor-pointer select-none hover:bg-surface-container-low/50 transition-colors"
+                  className="flex cursor-pointer items-center justify-between p-space-md transition-colors select-none hover:bg-surface-container-low/50 sm:p-space-lg"
                 >
-                  <div className="flex items-center gap-space-md min-w-0 pr-2">
-                    <span className="w-8 h-8 rounded-full bg-surface-container-high text-on-surface font-semibold text-xs flex items-center justify-center shrink-0">
+                  <div className="flex min-w-0 items-start gap-space-md pr-2 sm:items-center">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-container-high font-title-question text-body-sm font-semibold text-on-surface">
                       {entryOrder}
                     </span>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
+                    <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold shrink-0 w-fit ${
+                        className={cn(
+                          "inline-flex w-fit shrink-0 items-center rounded px-2 py-0.5 font-label-tag text-label-tag",
                           e.skill === "VOCABULARY"
                             ? "bg-surface-container-highest text-primary-container"
-                            : "bg-primary-fixed text-primary-container"
-                        }`}
+                            : "bg-primary-fixed text-primary-container",
+                        )}
                       >
                         {skillLabel}
                       </span>
-                      <p className="text-sm font-medium text-on-surface truncate max-w-[280px] sm:max-w-[450px]">
+                      <p className="truncate font-body-default text-body-default text-on-surface">
                         {e.content}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-space-sm shrink-0 ml-2">
+                  <div className="ml-2 flex shrink-0 items-center gap-space-sm">
                     {e.isCorrect ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-xs font-semibold border border-emerald-200">
-                        <Check className="h-3.5 w-3.5" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-secondary-container px-2.5 py-0.5 font-label-tag text-label-tag text-on-secondary-container">
+                        <MaterialIcon name="check" size={14} />
                         <span>Đúng</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container text-xs font-semibold border border-error/20">
-                        <XCircle className="h-3.5 w-3.5 text-error" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-error-container px-2.5 py-0.5 font-label-tag text-label-tag text-on-error-container">
+                        <MaterialIcon name="close" size={14} />
                         <span>Sai</span>
                       </span>
                     )}
-                    {isOpen ? (
-                      <ChevronUp className="h-4 w-4 text-outline" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 text-outline" />
-                    )}
+                    <MaterialIcon
+                      name="expand_more"
+                      size={20}
+                      className={cn(
+                        "text-on-surface-variant transition-transform duration-200",
+                        isOpen && "rotate-180",
+                      )}
+                    />
                   </div>
                 </header>
 
                 {/* Accordion Body */}
                 {isOpen && (
-                  <div className="px-space-md sm:px-space-lg pb-space-lg pt-2 flex flex-col gap-space-md border-t border-outline-variant/15">
-                    <div className="text-base font-medium text-on-surface leading-relaxed pt-2">
-                      {e.content}
+                  <div className="flex flex-col gap-space-md border-t border-outline-variant/15 px-space-md pt-3 pb-space-lg sm:px-space-lg">
+                    <div className="font-title-question text-title-question leading-relaxed font-medium text-on-surface">
+                      {renderStemWithBlanks(e.content)}
                     </div>
 
                     {/* Options Grid */}
@@ -346,56 +352,54 @@ export function ReviewView({
                         const isCorrect = key === e.correct;
 
                         let containerClass =
-                          "p-3.5 sm:p-4 rounded-xl bg-surface-container-low flex items-center justify-between border border-outline-variant/15";
+                          "flex items-center justify-between rounded-xl bg-surface-container-low p-3.5 sm:p-4";
                         let badgeClass =
-                          "w-7 h-7 rounded-lg bg-surface-container text-on-surface-variant font-bold text-xs flex items-center justify-center shrink-0";
-                        let textClass = "text-sm text-on-surface-variant";
+                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-container font-label-tag text-label-tag text-on-surface-variant";
+                        let textClass =
+                          "font-body-default text-body-default text-on-surface-variant";
 
-                        if (isCorrect && isChosen) {
+                        if (isCorrect) {
                           containerClass =
-                            "p-3.5 sm:p-4 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 flex items-center justify-between border border-emerald-500/40";
+                            "flex items-center justify-between rounded-xl bg-secondary-container/40 p-3.5 sm:p-4";
                           badgeClass =
-                            "w-7 h-7 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs";
+                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal font-label-tag text-label-tag text-on-secondary shadow-xs";
                           textClass =
-                            "text-sm text-emerald-950 dark:text-emerald-100 font-semibold";
-                        } else if (isCorrect) {
-                          containerClass =
-                            "p-3.5 sm:p-4 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 flex items-center justify-between border border-emerald-500/40";
-                          badgeClass =
-                            "w-7 h-7 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs";
-                          textClass =
-                            "text-sm text-emerald-950 dark:text-emerald-100 font-semibold";
+                            "font-body-default text-body-default font-semibold text-on-surface";
                         } else if (isChosen) {
                           containerClass =
-                            "p-3.5 sm:p-4 rounded-xl bg-error-container/40 flex items-center justify-between border border-error/30";
+                            "flex items-center justify-between rounded-xl bg-error-container/40 p-3.5 sm:p-4";
                           badgeClass =
-                            "w-7 h-7 rounded-lg bg-error text-on-error font-bold text-xs flex items-center justify-center shrink-0";
-                          textClass = "text-sm text-on-surface font-medium";
+                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-error font-label-tag text-label-tag text-on-error";
+                          textClass =
+                            "font-body-default text-body-default font-medium text-on-surface";
                         }
 
                         return (
                           <div key={key} className={containerClass}>
-                            <div className="flex items-center gap-3 min-w-0 pr-2">
+                            <div className="flex min-w-0 items-center gap-3 pr-2">
                               <span className={badgeClass}>{key}</span>
                               <span className={textClass}>{e.options ? e.options[key] : ""}</span>
                             </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                               {isChosen && (
                                 <span
                                   data-testid="chosen-mark"
-                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-surface-container-lowest text-error text-xs font-semibold shadow-xs border border-outline-variant/20"
+                                  className={cn(
+                                    "inline-flex items-center gap-1 rounded bg-surface-container-lowest px-2 py-0.5 font-label-tag text-label-tag shadow-xs",
+                                    isCorrect ? "text-primary" : "text-error",
+                                  )}
                                 >
-                                  <User className="h-3 w-3 text-error" />
+                                  <MaterialIcon name="person" size={14} />
                                   <span>Bạn đã chọn</span>
                                 </span>
                               )}
                               {isCorrect && (
                                 <span
                                   data-testid="correct-mark"
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-semibold shadow-xs border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700"
+                                  className="inline-flex items-center gap-1 rounded bg-surface-container-lowest px-2 py-0.5 font-label-tag text-label-tag text-teal shadow-xs"
                                 >
-                                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                  <MaterialIcon name="check" size={14} />
                                   <span>Đáp án đúng</span>
                                 </span>
                               )}
@@ -416,24 +420,12 @@ export function ReviewView({
       )}
 
       {/* 6. Bottom Navigation Footer Link */}
-      <div className="pt-space-md pb-space-md flex flex-col sm:flex-row items-center justify-between gap-space-md border-t border-outline-variant/30">
-        <div className="flex items-center gap-2 text-on-surface-variant text-xs sm:text-sm">
-          <BadgeCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+      <div className="flex flex-col items-center justify-between gap-space-md border-t border-outline-variant/30 pt-space-md pb-space-2xl sm:flex-row">
+        <div className="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant">
+          <MaterialIcon name="verified" size={18} className="shrink-0 text-teal" />
           <span>Câu hỏi và giải thích đã được kiểm duyệt bởi giảng viên</span>
         </div>
-        {!embedded && (
-          <div className="flex items-center gap-3">
-            {backBtn}
-            <Button
-              asChild
-              className="h-10 px-5 rounded-xl bg-primary hover:bg-primary/90 text-white font-semibold shadow-xs"
-            >
-              <Link href="/student/history">
-                <span>Đến lịch sử bài thi</span>
-              </Link>
-            </Button>
-          </div>
-        )}
+        {!embedded && backBtn}
       </div>
     </div>
   );
