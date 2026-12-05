@@ -197,7 +197,7 @@ export const vi = {
 
   nav: {
     home: "Trang chủ",
-    history: "Lịch sử",
+    history: "Lịch sử bài thi",
     items: "Ngân hàng câu hỏi",
     reviewQueue: "Duyệt câu hỏi",
     reports: "Báo cáo thống kê",

@@ -1,20 +1,19 @@
 import type { ReactNode } from "react";
-import { AppHeader } from "@/components/layout/app-header";
+import { TeacherSidebar } from "@/components/layout/teacher-sidebar";
+import { TeacherTopbar } from "@/components/layout/teacher-topbar";
 import { requireUser } from "@/lib/auth/session";
-import { vi } from "@/messages/vi";
 
+/** Khu Giảng viên (L-SIDEBAR theo Stitch & đồng bộ Admin): thanh bên 240 px + thanh trên 64 px. */
 export default async function TeacherLayout({ children }: { children: ReactNode }) {
   const user = await requireUser("staff");
-  const links = [
-    ...(user.role === "TEACHER" ? [{ href: "/teacher/tasks/reviews", label: "Hộp việc" }] : []),
-    { href: "/teacher/items", label: vi.nav.items },
-    { href: "/teacher/reports", label: vi.nav.reports },
-    { href: "/teacher/students", label: vi.nav.students },
-  ];
+
   return (
-    <>
-      <AppHeader user={user} links={links} />
-      <main className="mx-auto w-full max-w-6xl flex-1 p-4">{children}</main>
-    </>
+    <div className="min-h-screen flex-1 bg-surface text-on-surface">
+      <TeacherSidebar user={user} />
+      <div className="md:pl-[240px]">
+        <TeacherTopbar />
+        <main className="px-4 py-6 md:px-8 md:py-8 md:pt-24">{children}</main>
+      </div>
+    </div>
   );
 }
