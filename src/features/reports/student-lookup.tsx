@@ -8,12 +8,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { ApiError } from "@/lib/api/errors";
 import { getStudentProfile } from "@/lib/api/endpoints";
 import { ResultCard } from "@/features/result/result-card";
 import { vi } from "@/messages/vi";
-import { Search, UserCheck, ArrowRight, UserX, AlertCircle } from "lucide-react";
 
 export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: string }) {
   const router = useRouter();
@@ -44,17 +44,22 @@ export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: s
   };
 
   return (
-    <div className="w-full space-y-6">
-      <div className="w-full rounded-2xl border bg-card p-6 shadow-sm sm:p-8 space-y-5">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{vi.students.title}</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="mx-auto w-full max-w-[1120px] space-y-6 pb-space-2xl">
+      <div className="w-full space-y-5 rounded-xl bg-surface-container-lowest p-6 shadow-sm sm:p-8">
+        <div className="space-y-1">
+          <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
+            {vi.students.title}
+          </h1>
+          <p className="font-body-default text-body-default text-on-surface-variant">
             Nhập chính xác mã số sinh viên (MSSV) để xem hồ sơ năng lực và lịch sử kiểm tra CAT.
           </p>
         </div>
 
         <form className="space-y-2" onSubmit={handleSearch}>
-          <Label htmlFor="student-code-input" className="text-sm font-medium">
+          <Label
+            htmlFor="student-code-input"
+            className="font-label-primary text-label-primary font-medium text-on-surface"
+          >
             {vi.students.codeLabel}
           </Label>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -68,26 +73,30 @@ export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: s
                   setInput(e.target.value);
                   if (validationError) setValidationError(null);
                 }}
-                className="h-11 pr-10 font-mono text-base"
+                className="h-12 rounded-lg bg-surface-container-low pr-10 font-mono text-base"
                 data-testid="student-code-input"
                 autoFocus
               />
-              <Search className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <MaterialIcon
+                name="search"
+                size={20}
+                className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-on-surface-variant"
+              />
             </div>
             <Button
               type="submit"
-              className="h-11 shrink-0 cursor-pointer gap-2 rounded-xl px-7 text-base font-semibold shadow-sm transition-all hover:shadow-md active:scale-[0.98]"
+              className="h-12 shrink-0 cursor-pointer gap-2 rounded-lg bg-primary-container px-7 font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-all hover:bg-primary active:scale-[0.98]"
               data-testid="student-search"
               disabled={q.isFetching}
             >
-              <Search className="h-4 w-4" />
-              {q.isFetching ? vi.common.loading : vi.students.searchBtn}
+              <MaterialIcon name="search" size={20} />
+              <span>{q.isFetching ? vi.common.loading : vi.students.searchBtn}</span>
             </Button>
           </div>
           {validationError && (
-            <p className="flex items-center gap-1 text-xs font-medium text-destructive">
-              <AlertCircle className="h-3.5 w-3.5" />
-              {validationError}
+            <p className="flex items-center gap-1 font-body-sm text-body-sm font-medium text-error">
+              <MaterialIcon name="error" size={16} />
+              <span>{validationError}</span>
             </p>
           )}
         </form>
@@ -104,9 +113,9 @@ export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: s
           <Alert
             variant="destructive"
             data-testid="student-not-found"
-            className="rounded-xl border"
+            className="rounded-xl border shadow-sm"
           >
-            <UserX className="h-4 w-4" />
+            <MaterialIcon name="person_off" size={18} />
             <AlertDescription className="font-medium">{vi.students.notFound}</AlertDescription>
           </Alert>
         ) : (
@@ -115,10 +124,10 @@ export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: s
 
       {/* Found Student Result Summary Card */}
       {q.data && !q.isFetching && (
-        <div className="bg-card border rounded-2xl p-6 shadow-sm space-y-6 animate-in fade-in-50 duration-300">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b">
+        <div className="space-y-6 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+          <div className="flex flex-col justify-between gap-4 border-b border-outline-variant/20 pb-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-lg">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-lg font-bold text-primary">
                 {q.data.student.fullName
                   .split(" ")
                   .filter(Boolean)
@@ -128,10 +137,13 @@ export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: s
                   .toUpperCase() || "SV"}
               </div>
               <div>
-                <p className="font-semibold text-lg text-foreground" data-testid="student-name">
+                <p
+                  className="font-title-question text-title-question font-semibold text-on-surface"
+                  data-testid="student-name"
+                >
                   {q.data.student.fullName}
                 </p>
-                <p className="text-sm font-mono text-muted-foreground">
+                <p className="font-mono text-body-sm text-on-surface-variant">
                   MSSV: {q.data.student.studentCode}
                 </p>
               </div>
@@ -139,14 +151,13 @@ export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: s
 
             <Button
               variant="default"
-              size="sm"
-              className="h-10 cursor-pointer gap-2 self-start rounded-xl px-4 font-semibold shadow-sm transition-all hover:shadow-md active:scale-[0.98] sm:self-auto"
+              className="h-11 cursor-pointer gap-2 self-start rounded-lg bg-primary-container px-5 font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-all hover:bg-primary sm:self-auto"
               onClick={() =>
                 router.push(`${basePath}/${encodeURIComponent(q.data.student.studentCode)}`)
               }
             >
               <span>Xem chi tiết hồ sơ</span>
-              <ArrowRight className="h-4 w-4" />
+              <MaterialIcon name="arrow_forward" size={18} />
             </Button>
           </div>
 
@@ -154,20 +165,25 @@ export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: s
           {q.data.latest ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-muted-foreground">
+                <span className="font-label-primary text-label-primary font-medium text-on-surface-variant">
                   {vi.students.latest}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="font-body-sm text-body-sm text-on-surface-variant">
                   {q.data.latest.completedAt
                     ? new Date(q.data.latest.completedAt).toLocaleDateString("vi-VN")
                     : ""}
                 </span>
               </div>
-              <ResultCard result={q.data.latest} showFooter={false} showBackHome={false} />
+              <ResultCard
+                result={q.data.latest}
+                fullWidth
+                showFooter={false}
+                showBackHome={false}
+              />
             </div>
           ) : (
             <Alert className="rounded-xl border">
-              <UserCheck className="h-4 w-4" />
+              <MaterialIcon name="person" size={18} />
               <AlertDescription>{vi.students.noProfile}</AlertDescription>
             </Alert>
           )}
@@ -176,9 +192,10 @@ export function StudentLookup({ basePath = "/teacher/students" }: { basePath?: s
           <div className="pt-2 text-center">
             <Link
               href={`${basePath}/${encodeURIComponent(q.data.student.studentCode)}`}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+              className="inline-flex items-center gap-1.5 font-label-primary text-label-primary font-semibold text-primary-container hover:underline"
             >
-              Chuyển đến trang hồ sơ năng lực độc lập &amp; lịch sử làm bài →
+              <span>Chuyển đến trang hồ sơ năng lực độc lập &amp; lịch sử làm bài</span>
+              <MaterialIcon name="arrow_forward" size={16} />
             </Link>
           </div>
         </div>

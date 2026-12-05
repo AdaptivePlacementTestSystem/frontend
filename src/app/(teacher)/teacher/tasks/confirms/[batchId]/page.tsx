@@ -5,12 +5,13 @@ import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import type {
+  CefrLevelValue as CefrLevel,
+  ItemStatusValue as ItemStatus,
+  SkillValue as Skill,
+} from "@apt/shared-types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -19,19 +20,33 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { MaterialIcon } from "@/components/ui/material-icon";
+import { Textarea } from "@/components/ui/textarea";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/layout/states";
+import { DiffViewer } from "@/components/review/diff-viewer";
 import { DueBadge } from "@/components/review/due-badge";
 import { SoftFlags } from "@/components/review/soft-flags";
-import { DiffViewer } from "@/components/review/diff-viewer";
 import {
-  getBatchItemsForConfirm,
-  confirmTeacherItem,
-  removeTeacherItem,
   confirmAllRemainingItems,
+  confirmTeacherItem,
+  getBatchItemsForConfirm,
+  removeTeacherItem,
 } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/error-message";
 import type { ReviewItemDetail } from "@/lib/api/types";
+import { CEFR_COLORS, ITEM_STATUS_COLORS } from "@/lib/ui/badge-colors";
+import { cn } from "@/lib/utils";
 import { vi } from "@/messages/vi";
+
+const CEFR_LABEL_MAP: Record<string, string> = {
+  PRE_A1: "Pre-A1 - Beginner",
+  A1: "A1 - Elementary",
+  A2: "A2 - Pre-Intermediate",
+  B1: "B1 - Intermediate",
+  B2: "B2 - Upper-Intermediate",
+  C1_PLUS: "C1+ - Advanced",
+};
 
 export default function BatchConfirmPage() {
   const params = useParams();
@@ -79,7 +94,6 @@ export default function BatchConfirmPage() {
 
   const currentItem: ReviewItemDetail | undefined = items[selectedIndex];
 
-  // Stats
   const undecidedCount = useMemo(
     () => items.filter((it) => it.status === "FIRST_APPROVED").length,
     [items],
@@ -87,7 +101,6 @@ export default function BatchConfirmPage() {
   const decidedCount = items.length - undecidedCount;
   const isAllDecided = items.length > 0 && undecidedCount === 0;
 
-  // Jump to next undecided
   const advanceToNext = (startIndex: number) => {
     const nextUndecided = items.findIndex(
       (it, idx) => idx > startIndex && it.status === "FIRST_APPROVED",
@@ -102,11 +115,8 @@ export default function BatchConfirmPage() {
     }
   };
 
-  // Mutations
   const confirmMutation = useMutation({
-    mutationFn: async (itemId: string) => {
-      return confirmTeacherItem(itemId);
-    },
+    mutationFn: async (itemId: string) => confirmTeacherItem(itemId),
     onSuccess: () => {
       toast.success(vi.tasks.confirmSuccess);
       queryClient.invalidateQueries({ queryKey: ["teacher", "tasks", "confirms"] });
@@ -118,9 +128,8 @@ export default function BatchConfirmPage() {
   });
 
   const removeMutation = useMutation({
-    mutationFn: async ({ itemId, comment }: { itemId: string; comment: string }) => {
-      return removeTeacherItem(itemId, comment);
-    },
+    mutationFn: async ({ itemId, comment }: { itemId: string; comment: string }) =>
+      removeTeacherItem(itemId, comment),
     onSuccess: () => {
       toast.success(vi.tasks.removeSuccess);
       setIsRemoveDialogOpen(false);
@@ -135,9 +144,7 @@ export default function BatchConfirmPage() {
   });
 
   const confirmAllMutation = useMutation({
-    mutationFn: async () => {
-      return confirmAllRemainingItems(batchId);
-    },
+    mutationFn: async () => confirmAllRemainingItems(batchId),
     onSuccess: () => {
       toast.success(vi.tasks.confirmAllSuccess);
       setIsConfirmAllOpen(false);
@@ -151,134 +158,171 @@ export default function BatchConfirmPage() {
   if (isPending) return <LoadingBlock />;
   if (isError) return <ErrorBlock error={error} onRetry={() => refetch()} />;
   if (!items || items.length === 0) {
-    return <EmptyBlock text="Lô này chưa có câu hỏi nào cần thẩm định cho bạn." />;
+    return (
+      <div className="mx-auto max-w-[1120px] rounded-xl bg-surface-container-lowest p-space-xl shadow-sm">
+        <EmptyBlock text="Lô này chưa có câu hỏi nào cần thẩm định cho bạn." />
+      </div>
+    );
   }
 
   const isCurrentUndecided = currentItem?.status === "FIRST_APPROVED";
   const dueAt = currentItem?.secondReview?.dueAt;
+  const skillLabel = currentItem ? (vi.skill[currentItem.skill as Skill] ?? currentItem.skill) : "";
+  const cefrSwatch = currentItem
+    ? (CEFR_COLORS[currentItem.cefrTarget as CefrLevel] ?? CEFR_COLORS.B1)
+    : CEFR_COLORS.B1;
+  const statusLabel = currentItem
+    ? (vi.itemStatus[currentItem.status as ItemStatus] ?? currentItem.status)
+    : "";
+  const statusSwatch = currentItem
+    ? (ITEM_STATUS_COLORS[currentItem.status as ItemStatus] ?? ITEM_STATUS_COLORS.FIRST_APPROVED)
+    : ITEM_STATUS_COLORS.FIRST_APPROVED;
 
   return (
-    <div className="space-y-6">
-      {/* Header bar */}
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-space-lg pb-space-2xl">
+      {/* Top Command & Status Bar (Stitch S35) */}
       <div
-        className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b"
+        className="flex flex-col items-start justify-between gap-space-md rounded-xl bg-surface-container-lowest p-space-lg shadow-sm lg:flex-row lg:items-center"
         data-testid="confirm-header"
       >
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/teacher/tasks/confirms"
-              className="text-sm font-medium text-muted-foreground hover:text-foreground underline"
-            >
-              ← Quay lại Hộp việc
-            </Link>
+        <div className="flex flex-col gap-space-xs">
+          <Link
+            href="/teacher/tasks/confirms"
+            className="inline-flex w-fit items-center gap-1 font-label-primary text-label-primary text-on-surface-variant transition-colors hover:text-primary"
+          >
+            <MaterialIcon name="arrow_back" size={18} />
+            <span>Hộp việc</span>
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-space-sm pt-space-xs">
+            <h1 className="font-headline-lg text-headline-lg font-bold text-on-surface">
+              Thẩm định lô: {batchName || batchId.slice(0, 8).toUpperCase()}
+            </h1>
+            <span className="text-body-sm text-outline">•</span>
+            <span className="font-body-default text-body-default text-on-surface-variant">
+              {vi.tasks.processedProgress}:{" "}
+              <strong className="font-semibold text-primary">
+                {decidedCount} / {items.length} câu
+              </strong>{" "}
+              <span className="text-body-sm">(còn {undecidedCount} câu cần thẩm định)</span>
+            </span>
           </div>
-          <h1 className="text-xl font-bold tracking-tight">Thẩm định lô: {batchName || batchId}</h1>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <p className="text-sm font-semibold">
-              {vi.tasks.processedProgress} {decidedCount} / {items.length}
-            </p>
-            <p className="text-xs text-muted-foreground">Còn {undecidedCount} câu cần thẩm định</p>
-          </div>
+        <div className="flex flex-wrap items-center gap-space-md">
           <DueBadge dueAt={dueAt} />
 
-          {/* Confirm All Remaining Button */}
-          <Button
-            variant="outline"
-            className="border-emerald-500 text-emerald-700 hover:bg-emerald-50 font-semibold"
+          <button
+            type="button"
             disabled={undecidedCount === 0 || confirmAllMutation.isPending}
             onClick={() => setIsConfirmAllOpen(true)}
             data-testid="confirm-all"
+            className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-lg bg-primary-container px-5 font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {vi.tasks.confirmAll} ({undecidedCount})
-          </Button>
+            <MaterialIcon name="done_all" size={20} />
+            <span>
+              {vi.tasks.confirmAll} ({undecidedCount})
+            </span>
+          </button>
         </div>
       </div>
 
       {/* Done Banner */}
       {isAllDecided && (
         <Alert
-          className="border-emerald-300 bg-emerald-50 text-emerald-900"
+          className="rounded-xl border border-teal/30 bg-secondary-container/30 text-on-secondary-container"
           data-testid="confirm-done"
         >
-          <AlertDescription className="font-semibold text-sm flex items-center gap-2">
-            <span>✓</span> {vi.tasks.allDone}
+          <MaterialIcon name="check_circle" size={20} className="text-teal" />
+          <AlertDescription className="text-body-default font-semibold">
+            {vi.tasks.allDone}
           </AlertDescription>
         </Alert>
       )}
 
       {/* Main Split-view */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Item List (5 cols) */}
-        <div className="lg:col-span-5 space-y-2">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-            Danh sách câu hỏi ({items.length})
-          </h2>
-          <div
-            className="space-y-2 max-h-[calc(100vh-280px)] overflow-y-auto pr-1"
-            data-testid="confirm-items"
-          >
+      <div className="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-[320px_minmax(0,1fr)]">
+        {/* Left Column: Item List */}
+        <aside
+          className="flex max-h-[calc(100vh-220px)] flex-col gap-space-sm overflow-y-auto rounded-xl bg-surface-container-lowest p-space-md shadow-sm"
+          data-testid="confirm-items"
+        >
+          <div className="flex items-center justify-between border-b border-surface-container-high px-space-xs pb-space-xs">
+            <span className="font-label-primary text-label-primary font-semibold text-on-surface">
+              Danh sách {items.length} câu
+            </span>
+            <span className="font-label-tag text-label-tag text-on-surface-variant">
+              {decidedCount}/{items.length} Đã xét
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-2">
             {items.map((it, idx) => {
               const isSelected = idx === selectedIndex;
-              const isEdited = it.hasEdited || !!it.firstReview?.originalSnapshot;
+              const isEdited = it.hasEdited || Boolean(it.firstReview?.originalSnapshot);
               const hasFlags = it.flags && it.flags.length > 0;
               const isUndecided = it.status === "FIRST_APPROVED";
+              const isConfirmed = it.status === "SECOND_APPROVED";
+              const isRemoved = it.status === "REJECTED";
 
               return (
                 <div
                   key={it.id}
                   onClick={() => setSelectedIndex(idx)}
-                  className={`p-3 rounded-lg border text-sm transition-all cursor-pointer ${
+                  className={cn(
+                    "cursor-pointer rounded-xl p-3 transition-all",
                     isSelected
-                      ? "border-primary bg-primary/5 shadow-sm font-medium"
-                      : "border-border hover:bg-muted/50"
-                  }`}
+                      ? "bg-surface-container-low shadow-sm ring-2 ring-primary"
+                      : "bg-surface hover:bg-surface-container-low/70",
+                  )}
                   data-testid={`confirm-row-${it.id}`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1 min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-xs text-muted-foreground">#{idx + 1}</span>
-
-                        {it.status === "SECOND_APPROVED" ? (
-                          <Badge
-                            variant="outline"
-                            className="text-emerald-700 bg-emerald-50 border-emerald-300 text-[10px] py-0 px-1"
-                          >
-                            ✓ Đã xác nhận
-                          </Badge>
-                        ) : it.status === "REJECTED" ? (
-                          <Badge
-                            variant="outline"
-                            className="text-red-700 bg-red-50 border-red-300 text-[10px] py-0 px-1"
-                          >
-                            ✕ Đã loại
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="text-blue-700 bg-blue-50 border-blue-300 text-[10px] py-0 px-1"
-                          >
-                            • Chờ xác nhận
-                          </Badge>
-                        )}
+                        <MaterialIcon
+                          name={
+                            isConfirmed
+                              ? "check_circle"
+                              : isRemoved
+                                ? "cancel"
+                                : isSelected
+                                  ? "radio_button_checked"
+                                  : "radio_button_unchecked"
+                          }
+                          size={16}
+                          className={cn(
+                            "shrink-0",
+                            isConfirmed
+                              ? "text-teal"
+                              : isRemoved
+                                ? "text-error"
+                                : isSelected
+                                  ? "text-primary"
+                                  : "text-outline",
+                          )}
+                        />
+                        <span
+                          className={cn(
+                            "font-body-sm text-body-sm",
+                            isSelected ? "font-bold text-primary" : "font-semibold text-on-surface",
+                          )}
+                        >
+                          Câu {idx + 1}
+                        </span>
 
                         {isEdited && (
-                          <Badge
-                            variant="secondary"
-                            className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] py-0 px-1 font-semibold"
+                          <span
+                            className="rounded-full bg-amber-100 px-2 py-0.5 font-label-tag text-[10px] font-semibold text-amber-900"
                             data-testid={`item-edited-flag-${it.id}`}
                           >
                             {vi.tasks.teacherAEdited}
-                          </Badge>
+                          </span>
                         )}
 
                         {hasFlags && (
                           <span
-                            className="text-amber-600 font-bold text-xs"
+                            className="rounded-full bg-error-container px-1.5 py-0.5 font-label-tag text-[10px] font-bold text-on-error-container"
                             title="Có cờ cảnh báo mềm"
                           >
                             (!)
@@ -286,24 +330,22 @@ export default function BatchConfirmPage() {
                         )}
                       </div>
 
-                      <p className="text-xs truncate text-muted-foreground">{it.content}</p>
+                      <p className="truncate font-body-sm text-body-sm text-on-surface-variant">
+                        {it.content}
+                      </p>
 
-                      <p className="text-[11px] text-muted-foreground/80">
+                      <p className="text-[11px] text-outline">
                         {vi.tasks.reviewerLabel} {it.reviewerName || "GV A"}
                       </p>
                     </div>
-
-                    {isSelected && <span className="text-primary font-bold">◄</span>}
                   </div>
 
                   {/* Quick action buttons on list row */}
                   {isUndecided && (
-                    <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-border/40">
-                      <Button
+                    <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-outline-variant/20 pt-2">
+                      <button
                         type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-error-container/70 px-2.5 font-label-tag text-label-tag text-error transition-colors hover:bg-error hover:text-on-error"
                         onClick={(e) => {
                           e.stopPropagation();
                           setItemToRemoveId(it.id);
@@ -311,13 +353,12 @@ export default function BatchConfirmPage() {
                         }}
                         data-testid={`remove-item-${it.id}`}
                       >
-                        Loại bỏ
-                      </Button>
-                      <Button
+                        <MaterialIcon name="block" size={14} />
+                        <span>Loại bỏ</span>
+                      </button>
+                      <button
                         type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs border-emerald-500 text-emerald-700 hover:bg-emerald-50"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-primary-container px-3 font-label-tag text-label-tag text-on-primary transition-colors hover:bg-primary disabled:opacity-50"
                         disabled={confirmMutation.isPending}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -325,286 +366,327 @@ export default function BatchConfirmPage() {
                         }}
                         data-testid={`confirm-item-${it.id}`}
                       >
-                        Xác nhận
-                      </Button>
+                        <MaterialIcon name="check" size={14} />
+                        <span>Xác nhận</span>
+                      </button>
                     </div>
                   )}
                 </div>
               );
             })}
           </div>
-        </div>
+        </aside>
 
-        {/* Right Column: Read-Only Detail & Diff (7 cols) */}
+        {/* Right Column: Read-Only Detail & Diff */}
         {currentItem && (
-          <div className="lg:col-span-7 space-y-4" data-testid="diff-view">
-            <Card>
-              <CardHeader className="pb-3 flex flex-row items-center justify-between border-b">
-                <div className="space-y-0.5">
-                  <CardTitle className="text-base font-semibold flex items-center gap-2">
-                    <span>
-                      Thẩm định câu #{selectedIndex + 1} / {items.length}
-                    </span>
-                    {currentItem.hasEdited && (
-                      <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-xs">
-                        {vi.tasks.teacherAEdited}
-                      </Badge>
-                    )}
-                  </CardTitle>
+          <section
+            className="flex flex-col gap-space-lg rounded-xl bg-surface-container-lowest p-space-lg shadow-sm lg:p-space-xl"
+            data-testid="diff-view"
+          >
+            {/* Metadata bar (100% tiếng Việt) */}
+            <div className="flex flex-wrap items-center justify-between gap-space-md rounded-xl bg-surface-container-low p-space-md">
+              <div className="flex flex-wrap items-center gap-x-space-md gap-y-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-body-sm text-body-sm text-on-surface-variant">Câu:</span>
+                  <span className="font-label-primary text-label-primary font-bold text-on-surface">
+                    #{selectedIndex + 1} / {items.length}
+                  </span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={selectedIndex === 0}
-                    onClick={() => setSelectedIndex((prev) => prev - 1)}
-                  >
-                    ← Trước
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={selectedIndex === items.length - 1}
-                    onClick={() => setSelectedIndex((prev) => prev + 1)}
-                  >
-                    Sau →
-                  </Button>
+                <span className="h-3 w-px bg-outline-variant/60" />
+                <div className="flex items-center gap-1.5">
+                  <span className="font-body-sm text-body-sm text-on-surface-variant">
+                    Kỹ năng:
+                  </span>
+                  <span className="font-label-primary text-label-primary font-semibold text-on-surface">
+                    {skillLabel}
+                  </span>
                 </div>
-              </CardHeader>
-
-              <CardContent className="pt-4 space-y-4">
-                {/* Flags if any */}
-                <SoftFlags flags={currentItem.flags} />
-
-                {/* Metadata */}
-                <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-md bg-muted/40 text-xs text-muted-foreground border">
-                  <div>
-                    <span className="font-semibold text-foreground">Kỹ năng:</span>{" "}
-                    {currentItem.skill}
-                  </div>
-                  <div>
-                    <span className="font-semibold text-foreground">Mức CEFR:</span>{" "}
-                    {currentItem.cefrTarget}
-                  </div>
-                  <div>
-                    <span className="font-semibold text-foreground">Độ khó IRT (b):</span>{" "}
-                    {currentItem.irtB?.toFixed(2)}
-                  </div>
-                  <div>
-                    <span className="font-semibold text-foreground">GV duyệt (vòng 1):</span>{" "}
+                <span className="h-3 w-px bg-outline-variant/60" />
+                <div className="flex items-center gap-1.5">
+                  <span className="font-body-sm text-body-sm text-on-surface-variant">
+                    Khung CEFR:
+                  </span>
+                  <span
+                    className="rounded-full px-2.5 py-0.5 font-label-tag text-label-tag font-bold"
+                    style={{ backgroundColor: cefrSwatch.bg, color: cefrSwatch.fg }}
+                  >
+                    {CEFR_LABEL_MAP[currentItem.cefrTarget] ?? currentItem.cefrTarget}
+                  </span>
+                </div>
+                <span className="h-3 w-px bg-outline-variant/60" />
+                <div className="flex items-center gap-1.5">
+                  <span className="font-body-sm text-body-sm text-on-surface-variant">
+                    GV duyệt (vòng 1):
+                  </span>
+                  <span className="font-body-sm text-body-sm font-semibold text-on-surface">
                     {currentItem.reviewerName || "GV A"}
-                  </div>
-                  <div>
-                    <span className="font-semibold text-foreground">Trạng thái:</span>{" "}
-                    {currentItem.status}
+                  </span>
+                </div>
+              </div>
+
+              <span
+                className="rounded-full px-2.5 py-0.5 font-label-tag text-label-tag font-semibold"
+                style={{ backgroundColor: statusSwatch.bg, color: statusSwatch.fg }}
+              >
+                {statusLabel}
+              </span>
+            </div>
+
+            {/* Flags if any */}
+            <SoftFlags flags={currentItem.flags} />
+
+            {/* Question View: C-DIFF if edited, or standard read-only view */}
+            {currentItem.hasEdited || currentItem.firstReview?.originalSnapshot ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <MaterialIcon name="difference" size={20} className="text-primary" />
+                  <h2 className="font-title-question text-title-question text-on-surface">
+                    Bản so sánh đối chiếu C-DIFF (Bản gốc vs Bản GV A đã sửa)
+                  </h2>
+                </div>
+                <DiffViewer
+                  original={currentItem.firstReview?.originalSnapshot}
+                  current={{
+                    content: currentItem.content,
+                    options: currentItem.options,
+                    correctAnswer: currentItem.correctAnswer,
+                    explanation: currentItem.explanation,
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="space-y-2">
+                  <h2 className="font-title-question text-title-question text-on-surface">
+                    Nội dung câu hỏi
+                  </h2>
+                  <p className="rounded-xl bg-surface-container-low p-space-md font-body-reading text-body-reading text-on-surface">
+                    {currentItem.content}
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h3 className="font-title-question text-title-question text-on-surface">
+                    Các phương án
+                  </h3>
+                  <div className="flex flex-col gap-2">
+                    {(["A", "B", "C", "D"] as const).map((opt) => {
+                      const isCorrect = currentItem.correctAnswer === opt;
+                      return (
+                        <div
+                          key={opt}
+                          className={cn(
+                            "flex items-center justify-between gap-3 rounded-xl p-3.5",
+                            isCorrect ? "bg-secondary-container/40" : "bg-surface-container-low",
+                          )}
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={cn(
+                                "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-label-tag text-label-tag font-bold",
+                                isCorrect
+                                  ? "bg-teal text-on-secondary"
+                                  : "bg-surface-container-high text-on-surface-variant",
+                              )}
+                            >
+                              {opt}
+                            </span>
+                            <span
+                              className={cn(
+                                "font-body-default text-body-default",
+                                isCorrect
+                                  ? "font-semibold text-on-surface"
+                                  : "text-on-surface-variant",
+                              )}
+                            >
+                              {currentItem.options[opt]}
+                            </span>
+                          </div>
+                          {isCorrect && (
+                            <span className="shrink-0 rounded bg-surface-container-lowest px-2.5 py-0.5 font-label-tag text-label-tag font-semibold text-teal shadow-xs">
+                              Đáp án đúng
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* Question View: C-DIFF if edited, or standard read-only view */}
-                {currentItem.hasEdited || currentItem.firstReview?.originalSnapshot ? (
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-muted-foreground">
-                      Bản so sánh đối chiếu C-DIFF (Bản gốc vs Bản A đã sửa):
-                    </p>
-                    <DiffViewer
-                      original={currentItem.firstReview?.originalSnapshot}
-                      current={{
-                        content: currentItem.content,
-                        options: currentItem.options,
-                        correctAnswer: currentItem.correctAnswer,
-                        explanation: currentItem.explanation,
+                <div className="space-y-2">
+                  <h3 className="font-title-question text-title-question text-on-surface">
+                    Giải thích
+                  </h3>
+                  <p className="rounded-xl bg-surface-container-low p-space-md font-body-default text-body-default text-on-surface-variant">
+                    {currentItem.explanation || "(Không có giải thích)"}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Footer Action Bar */}
+            <footer className="mt-space-sm flex flex-col items-stretch justify-between gap-space-md border-t border-surface-container-high pt-space-md md:flex-row md:items-center">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={selectedIndex === 0}
+                  onClick={() => setSelectedIndex((prev) => prev - 1)}
+                  className="inline-flex h-12 cursor-pointer items-center gap-1 rounded-lg bg-surface-container-low px-3.5 font-label-primary text-label-primary text-on-surface transition-all hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <MaterialIcon name="arrow_back" size={18} />
+                  <span className="hidden sm:inline">Câu trước</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedIndex === items.length - 1}
+                  onClick={() => setSelectedIndex((prev) => prev + 1)}
+                  className="inline-flex h-12 cursor-pointer items-center gap-1 rounded-lg bg-surface-container-low px-3.5 font-label-primary text-label-primary text-on-surface transition-all hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <span className="hidden sm:inline">Câu sau</span>
+                  <MaterialIcon name="arrow_forward" size={18} />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-space-sm">
+                {isCurrentUndecided ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setItemToRemoveId(currentItem.id);
+                        setIsRemoveDialogOpen(true);
                       }}
-                    />
-                  </div>
+                      className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-lg bg-error-container px-5 font-label-primary text-label-primary text-error shadow-sm transition-all hover:bg-error hover:text-on-error"
+                    >
+                      <MaterialIcon name="block" size={18} />
+                      <span>Loại bỏ câu hỏi</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={confirmMutation.isPending}
+                      onClick={() => confirmMutation.mutate(currentItem.id)}
+                      className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-lg bg-primary-container px-7 font-label-primary text-label-primary font-semibold text-on-primary shadow-md transition-all hover:bg-primary hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <MaterialIcon name="check" size={20} />
+                      <span>
+                        {confirmMutation.isPending ? "Đang xác nhận..." : "Xác nhận câu hỏi"}
+                      </span>
+                    </button>
+                  </>
                 ) : (
-                  <div className="space-y-4 p-4 rounded-lg border bg-card text-sm">
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground mb-1">
-                        Nội dung câu hỏi:
-                      </p>
-                      <p className="font-medium p-2 bg-muted/30 rounded border">
-                        {currentItem.content}
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold text-muted-foreground">Các phương án:</p>
-                      <div className="space-y-1.5">
-                        {(["A", "B", "C", "D"] as const).map((opt) => (
-                          <div
-                            key={opt}
-                            className={`p-2 rounded border text-xs flex items-center gap-2 ${
-                              currentItem.correctAnswer === opt
-                                ? "border-emerald-300 bg-emerald-50/50 font-semibold text-emerald-900"
-                                : "bg-muted/20"
-                            }`}
-                          >
-                            <span className="font-bold">{opt}.</span>
-                            <span className="flex-1">{currentItem.options[opt]}</span>
-                            {currentItem.correctAnswer === opt && (
-                              <Badge
-                                variant="outline"
-                                className="text-emerald-700 border-emerald-400 bg-emerald-50 text-[10px] py-0 px-1"
-                              >
-                                Đáp án đúng
-                              </Badge>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground mb-1">
-                        Giải thích:
-                      </p>
-                      <p className="text-xs p-2 bg-muted/30 rounded border text-muted-foreground">
-                        {currentItem.explanation || "(Không có giải thích)"}
-                      </p>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="rounded-full px-3 py-1.5 font-label-tag text-label-tag font-semibold"
+                      style={{ backgroundColor: statusSwatch.bg, color: statusSwatch.fg }}
+                    >
+                      Đã thẩm định: {statusLabel}
+                    </span>
+                    {currentItem.secondReview && (
+                      <span
+                        className="font-body-sm text-body-sm text-on-surface-variant italic"
+                        data-testid="confirm-decided-comment"
+                      >
+                        {currentItem.secondReview.comment?.trim()
+                          ? `Ghi chú: ${currentItem.secondReview.comment}`
+                          : "Không có ghi chú (dữ liệu trước khi bắt buộc lý do)"}
+                      </span>
+                    )}
                   </div>
                 )}
+              </div>
+            </footer>
+          </section>
+        )}
+      </div>
 
-                {/* Action buttons at bottom */}
-                <div className="flex items-center justify-end gap-3 pt-4 border-t">
-                  {isCurrentUndecided ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="border-red-300 text-red-700 hover:bg-red-50"
-                        onClick={() => {
-                          setItemToRemoveId(currentItem.id);
-                          setIsRemoveDialogOpen(true);
-                        }}
-                      >
-                        Loại bỏ câu hỏi
-                      </Button>
-                      <Button
-                        type="button"
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                        disabled={confirmMutation.isPending}
-                        onClick={() => confirmMutation.mutate(currentItem.id)}
-                      >
-                        {confirmMutation.isPending ? "Đang xác nhận..." : "Xác nhận câu hỏi"}
-                      </Button>
-                    </>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className="text-muted-foreground py-1.5 px-3 text-xs"
-                      >
-                        Câu hỏi đã có quyết định thẩm định ({currentItem.status})
-                      </Badge>
-                      {currentItem.secondReview && (
-                        <span
-                          className="text-xs text-muted-foreground italic"
-                          data-testid="confirm-decided-comment"
-                        >
-                          {currentItem.secondReview.comment?.trim()
-                            ? `Ghi chú: ${currentItem.secondReview.comment}`
-                            : "Không có ghi chú (dữ liệu trước khi bắt buộc lý do)"}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Dialog: Remove confirmation (WP-7.3: bắt buộc nhập comment sau trim) */}
-            <Dialog
-              open={isRemoveDialogOpen}
-              onOpenChange={(open) => {
-                setIsRemoveDialogOpen(open);
-                if (!open) {
-                  setItemToRemoveId(null);
-                  setRemoveComment("");
+      {/* Dialog: Remove confirmation (WP-7.3: bắt buộc nhập comment sau trim) */}
+      <Dialog
+        open={isRemoveDialogOpen}
+        onOpenChange={(open) => {
+          setIsRemoveDialogOpen(open);
+          if (!open) {
+            setItemToRemoveId(null);
+            setRemoveComment("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{vi.tasks.removeConfirmTitle}</DialogTitle>
+            <DialogDescription>{vi.tasks.removeConfirmDesc}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="remove-reason-input" className="text-sm font-semibold">
+              Lý do loại bỏ *
+            </Label>
+            <Textarea
+              id="remove-reason-input"
+              data-testid="remove-comment-input"
+              placeholder="Nhập lý do loại bỏ câu hỏi (bắt buộc)..."
+              value={removeComment}
+              onChange={(e) => setRemoveComment(e.target.value)}
+              className="min-h-[90px]"
+            />
+            {removeComment.trim().length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                Vui lòng nhập nội dung lý do trước khi xác nhận loại bỏ.
+              </p>
+            )}
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsRemoveDialogOpen(false);
+                setItemToRemoveId(null);
+                setRemoveComment("");
+              }}
+            >
+              {vi.tasks.cancel}
+            </Button>
+            <Button
+              variant="destructive"
+              data-testid="confirm-remove-submit"
+              disabled={removeMutation.isPending || removeComment.trim().length === 0}
+              onClick={() => {
+                if (itemToRemoveId && removeComment.trim().length > 0) {
+                  removeMutation.mutate({
+                    itemId: itemToRemoveId,
+                    comment: removeComment.trim(),
+                  });
                 }
               }}
             >
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>{vi.tasks.removeConfirmTitle}</DialogTitle>
-                  <DialogDescription>{vi.tasks.removeConfirmDesc}</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-2 py-2">
-                  <Label htmlFor="remove-reason-input" className="text-sm font-semibold">
-                    Lý do loại bỏ *
-                  </Label>
-                  <Textarea
-                    id="remove-reason-input"
-                    data-testid="remove-comment-input"
-                    placeholder="Nhập lý do loại bỏ câu hỏi (bắt buộc)..."
-                    value={removeComment}
-                    onChange={(e) => setRemoveComment(e.target.value)}
-                    className="min-h-[90px]"
-                  />
-                  {removeComment.trim().length === 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      Vui lòng nhập nội dung lý do trước khi xác nhận loại bỏ.
-                    </p>
-                  )}
-                </div>
-                <DialogFooter className="gap-2 sm:gap-0">
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setIsRemoveDialogOpen(false);
-                      setItemToRemoveId(null);
-                      setRemoveComment("");
-                    }}
-                  >
-                    {vi.tasks.cancel}
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    data-testid="confirm-remove-submit"
-                    disabled={removeMutation.isPending || removeComment.trim().length === 0}
-                    onClick={() => {
-                      if (itemToRemoveId && removeComment.trim().length > 0) {
-                        removeMutation.mutate({
-                          itemId: itemToRemoveId,
-                          comment: removeComment.trim(),
-                        });
-                      }
-                    }}
-                  >
-                    {removeMutation.isPending ? "Đang loại..." : "Loại bỏ"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+              {removeMutation.isPending ? "Đang loại..." : "Loại bỏ"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-            {/* Dialog: Confirm All Remaining */}
-            <Dialog open={isConfirmAllOpen} onOpenChange={setIsConfirmAllOpen}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>{vi.tasks.confirmAllTitle}</DialogTitle>
-                  <DialogDescription>
-                    Toàn bộ {undecidedCount} câu hỏi đang chờ xác nhận trong lô này sẽ được duyệt
-                    đạt và chuyển sang trạng thái Đã xác nhận (SECOND_APPROVED). Thao tác này sẽ ghi
-                    nhận log kiểm toán CONFIRM_ALL.
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter className="gap-2 sm:gap-0">
-                  <Button variant="outline" onClick={() => setIsConfirmAllOpen(false)}>
-                    {vi.tasks.cancel}
-                  </Button>
-                  <Button
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                    disabled={confirmAllMutation.isPending}
-                    onClick={() => confirmAllMutation.mutate()}
-                  >
-                    {confirmAllMutation.isPending ? "Đang xử lý..." : "Xác nhận tất cả"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </div>
-        )}
-      </div>
+      {/* Dialog: Confirm All Remaining */}
+      <Dialog open={isConfirmAllOpen} onOpenChange={setIsConfirmAllOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{vi.tasks.confirmAllTitle}</DialogTitle>
+            <DialogDescription>
+              Toàn bộ {undecidedCount} câu hỏi đang chờ xác nhận trong lô này sẽ được duyệt đạt và
+              chuyển sang trạng thái Đã xác nhận (vòng 2). Thao tác này sẽ ghi nhận log kiểm toán.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setIsConfirmAllOpen(false)}>
+              {vi.tasks.cancel}
+            </Button>
+            <Button
+              className="bg-primary-container font-semibold text-on-primary hover:bg-primary"
+              disabled={confirmAllMutation.isPending}
+              onClick={() => confirmAllMutation.mutate()}
+            >
+              {confirmAllMutation.isPending ? "Đang xử lý..." : "Xác nhận tất cả"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
