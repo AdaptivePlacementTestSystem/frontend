@@ -5,11 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type {
-  CefrLevelValue as CefrLevel,
-  ItemStatusValue as ItemStatus,
-  SkillValue as Skill,
-} from "@apt/shared-types";
+import type { ItemStatusValue as ItemStatus } from "@apt/shared-types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { DiffViewer } from "@/components/review/diff-viewer";
 import { DueBadge } from "@/components/review/due-badge";
+import { ReviewItemMetaBar } from "@/components/review/review-item-meta-bar";
 import { SoftFlags } from "@/components/review/soft-flags";
 import {
   approveTeacherItem,
@@ -35,18 +32,9 @@ import {
 } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/error-message";
 import type { ReviewItemDetail, ReviewOptionMap } from "@/lib/api/types";
-import { CEFR_COLORS, ITEM_STATUS_COLORS } from "@/lib/ui/badge-colors";
+import { ITEM_STATUS_COLORS } from "@/lib/ui/badge-colors";
 import { cn } from "@/lib/utils";
 import { vi } from "@/messages/vi";
-
-const CEFR_LABEL_MAP: Record<string, string> = {
-  PRE_A1: "Pre-A1 - Beginner",
-  A1: "A1 - Elementary",
-  A2: "A2 - Pre-Intermediate",
-  B1: "B1 - Intermediate",
-  B2: "B2 - Upper-Intermediate",
-  C1_PLUS: "C1+ - Advanced",
-};
 
 export default function BatchReviewPage() {
   const params = useParams();
@@ -253,10 +241,6 @@ export default function BatchReviewPage() {
 
   const isCurrentDraft = currentItem?.status === "DRAFT";
   const dueAt = currentItem?.firstReview?.dueAt;
-  const skillLabel = currentItem ? (vi.skill[currentItem.skill as Skill] ?? currentItem.skill) : "";
-  const cefrSwatch = currentItem
-    ? (CEFR_COLORS[currentItem.cefrTarget as CefrLevel] ?? CEFR_COLORS.B1)
-    : CEFR_COLORS.B1;
   const statusLabel = currentItem
     ? (vi.itemStatus[currentItem.status as ItemStatus] ?? currentItem.status)
     : "";
@@ -411,69 +395,13 @@ export default function BatchReviewPage() {
             data-testid="item-editor"
           >
             {/* Psychometric Metabar (Read-Only, 100% tiếng Việt) */}
-            <div
-              className="flex flex-wrap items-center justify-between gap-space-md rounded-xl bg-surface-container-low p-space-md"
-              data-testid="review-meta"
-            >
-              <div className="flex flex-wrap items-center gap-x-space-md gap-y-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-body-sm text-body-sm text-on-surface-variant">Câu:</span>
-                  <span className="font-label-primary text-label-primary font-bold text-on-surface">
-                    #{selectedIndex + 1} / {items.length}
-                  </span>
-                </div>
-                <span className="h-3 w-px bg-outline-variant/60" />
-                <div className="flex items-center gap-1.5">
-                  <span className="font-body-sm text-body-sm text-on-surface-variant">
-                    Kỹ năng:
-                  </span>
-                  <span className="font-label-primary text-label-primary font-semibold text-on-surface">
-                    {skillLabel}
-                  </span>
-                </div>
-                <span className="h-3 w-px bg-outline-variant/60" />
-                <div className="flex items-center gap-1.5">
-                  <span className="font-body-sm text-body-sm text-on-surface-variant">
-                    Khung CEFR:
-                  </span>
-                  <span
-                    className="rounded-full px-2.5 py-0.5 font-label-tag text-label-tag font-bold"
-                    style={{ backgroundColor: cefrSwatch.bg, color: cefrSwatch.fg }}
-                  >
-                    {CEFR_LABEL_MAP[currentItem.cefrTarget] ?? currentItem.cefrTarget}
-                  </span>
-                </div>
-                <span className="h-3 w-px bg-outline-variant/60" />
-                <div className="flex items-center gap-1.5">
-                  <span className="font-body-sm text-body-sm text-on-surface-variant">
-                    Độ khó IRT (b):
-                  </span>
-                  <span className="font-mono text-body-sm font-semibold text-on-surface">
-                    {currentItem.irtB?.toFixed(2)}
-                  </span>
-                </div>
-                {currentItem.topicTag && (
-                  <>
-                    <span className="h-3 w-px bg-outline-variant/60" />
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-body-sm text-body-sm text-on-surface-variant">
-                        Chủ đề:
-                      </span>
-                      <span className="font-body-sm text-body-sm font-medium text-on-surface">
-                        {currentItem.topicTag}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <span
-                className="rounded-full px-2.5 py-0.5 font-label-tag text-label-tag font-semibold"
-                style={{ backgroundColor: statusSwatch.bg, color: statusSwatch.fg }}
-              >
-                {statusLabel}
-              </span>
-            </div>
+            <ReviewItemMetaBar
+              index={selectedIndex}
+              total={items.length}
+              item={currentItem}
+              showIrtB
+              testId="review-meta"
+            />
 
             {/* Soft Flags Warning (Deduplicated) */}
             <SoftFlags flags={currentItem.flags} />

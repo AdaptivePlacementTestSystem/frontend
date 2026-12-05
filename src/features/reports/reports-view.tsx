@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api/errors";
 import { notifyError } from "@/lib/api/notify-error";
 import type { ExportType } from "@/lib/api/types";
 import { CEFR_COLORS } from "@/lib/ui/badge-colors";
+import { formatErrorSkill, formatTopicLabel } from "@/lib/ui/topic-labels";
 import { vi } from "@/messages/vi";
 
 const CEFR_SHORT_LABELS: Record<CefrLevel, string> = {
@@ -34,40 +35,6 @@ const CEFR_DESCRIPTIONS: Record<CefrLevel, string> = {
   B2: "Miễn thi 2 học phần cơ sở",
   C1_PLUS: "Đạt chuẩn đầu ra chuẩn bị xét học bổng",
 };
-
-const TOPIC_LABELS: Record<string, string> = {
-  past_simple: "Thì quá khứ đơn (Past Simple)",
-  present_simple: "Thì hiện tại đơn (Present Simple)",
-  present_perfect: "Thì hiện tại hoàn thành (Present Perfect)",
-  to_be_present: "Động từ To Be ở hiện tại",
-  comparative: "Câu so sánh (Comparatives)",
-  modal_verbs: "Động từ khuyết thiếu (Modal Verbs)",
-  conditionals: "Câu điều kiện (Conditionals)",
-  first_conditional: "Câu điều kiện loại 1 (First Conditional)",
-  second_conditional: "Câu điều kiện loại 2 (Second Conditional)",
-  mixed_conditionals: "Câu điều kiện hỗn hợp (Mixed Conditionals)",
-  relative_clauses: "Mệnh đề quan hệ (Relative Clauses)",
-  passive_voice: "Câu bị động (Passive Voice)",
-  inversion: "Đảo ngữ (Inversion)",
-  subjunctive_mood: "Thể giả định (Subjunctive Mood)",
-  cleft_sentences: "Câu chẻ (Cleft Sentences)",
-  participle_clauses: "Mệnh đề phân từ (Participle Clauses)",
-  phrasal_verbs: "Cụm động từ (Phrasal Verbs)",
-  collocations: "Cụm từ cố định (Collocations)",
-  idioms: "Thành ngữ (Idioms)",
-  word_formation: "Cấu tạo từ (Word Formation)",
-  academic_vocabulary: "Từ vựng học thuật (Academic Vocabulary)",
-  sustainable_vocab: "Từ vựng chủ đề môi trường (Sustainable Vocab)",
-};
-
-function formatTopicLabel(tag: string): string {
-  if (TOPIC_LABELS[tag]) return TOPIC_LABELS[tag];
-  return tag
-    .split("_")
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -598,7 +565,7 @@ export function ReportsView() {
                           </td>
                           <td className="px-space-sm py-3.5">
                             <span className="rounded bg-surface-container px-2 py-0.5 font-label-tag text-label-tag text-on-surface-variant">
-                              {item.skill === "VOCABULARY" ? "Từ vựng" : "Ngữ pháp"}
+                              {formatErrorSkill(item.skill, item.topicTag)}
                             </span>
                           </td>
                           <td

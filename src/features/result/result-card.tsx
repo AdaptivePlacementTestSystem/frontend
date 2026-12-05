@@ -4,39 +4,11 @@ import { Button } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import type { ErrorPattern, SessionResult } from "@/lib/api/types";
 import { CEFR_COLORS } from "@/lib/ui/badge-colors";
+import { formatErrorSkill, formatTopicLabel } from "@/lib/ui/topic-labels";
 import { cn } from "@/lib/utils";
 import { vi } from "@/messages/vi";
 
 const CEFR_LEVELS: readonly CefrLevel[] = ["PRE_A1", "A1", "A2", "B1", "B2", "C1_PLUS"] as const;
-
-const TOPIC_NAMES: Record<string, string> = {
-  academic_vocabulary: "Từ vựng học thuật (Academic Vocabulary)",
-  sustainable_vocab: "Từ vựng chủ đề môi trường (Sustainable Vocab)",
-  to_be_present: "Động từ To Be ở hiện tại",
-  present_simple: "Thì hiện tại đơn (Present Simple)",
-  past_simple: "Thì quá khứ đơn (Past Simple)",
-  comparative: "Câu so sánh (Comparatives)",
-  present_perfect: "Thì hiện tại hoàn thành (Present Perfect)",
-  modal_verbs: "Động từ khuyết thiếu (Modal Verbs)",
-  passive_voice: "Câu bị động (Passive Voice)",
-  first_conditional: "Câu điều kiện loại 1 (First Conditional)",
-  second_conditional: "Câu điều kiện loại 2 (Second Conditional)",
-  relative_clauses: "Mệnh đề quan hệ (Relative Clauses)",
-  inversion: "Đảo ngữ (Inversion)",
-  mixed_conditionals: "Câu điều kiện hỗn hợp (Mixed Conditionals)",
-  subjunctive_mood: "Thể giả định (Subjunctive Mood)",
-  cleft_sentences: "Câu chẻ (Cleft Sentences)",
-  participle_clauses: "Mệnh đề phân từ (Participle Clauses)",
-  "Past Tenses & Conditionals": "Past Tenses & Conditionals",
-};
-
-function formatTopic(topic: string): string {
-  if (TOPIC_NAMES[topic]) return TOPIC_NAMES[topic];
-  return topic
-    .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
 
 const CEFR_DESCRIPTIONS: Record<CefrLevel, { title: string; desc: string }> = {
   PRE_A1: {
@@ -191,7 +163,7 @@ export function ResultCard({
   const errorPatterns = (result.errorPatterns ?? []).map((rawItem, idx: number) => {
     const e = rawItem as ExtendedErrorPattern;
     const rawTag = String(e.topicTag ?? e.topic ?? `Chủ điểm ${idx + 1}`);
-    const topicTitle = formatTopic(rawTag);
+    const topicTitle = formatTopicLabel(rawTag);
     const correct = typeof e.correctCount === "number" ? e.correctCount : 0;
     const attempted =
       typeof e.itemsAttempted === "number"
@@ -211,7 +183,7 @@ export function ResultCard({
       key: `${rawTag}-${idx}`,
       rawTag,
       topicTitle,
-      skill: e.skill === "VOCABULARY" ? "Từ vựng" : "Ngữ pháp",
+      skill: formatErrorSkill(e.skill, rawTag),
       attempted,
       correct,
       errorPct,

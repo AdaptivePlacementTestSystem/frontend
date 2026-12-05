@@ -152,4 +152,25 @@ describe("S05 - ResultCard Component", () => {
     expect(marker).toHaveTextContent("Bạn ở đây");
     expect(marker).toHaveClass("bg-primary", "text-on-primary");
   });
+
+  it("hiển thị nhãn 'Từ vựng' (không phải 'Ngữ pháp') cho sustainable_vocab khi thiếu skill", () => {
+    const vocabPatternResult: SessionResult = {
+      ...mockResult,
+      errorPatterns: [
+        {
+          topicTag: "sustainable_vocab",
+          itemsAttempted: 4,
+          correctCount: 1,
+          accuracyRate: 0.25,
+          severity: "HIGH",
+        },
+      ],
+    };
+
+    render(<ResultCard result={vocabPatternResult} />);
+    const section = screen.getByTestId("error-patterns");
+    expect(section).toHaveTextContent("Từ vựng chủ đề môi trường (Sustainable Vocab)");
+    expect(section).toHaveTextContent("Từ vựng");
+    expect(section).not.toHaveTextContent("Ngữ pháp");
+  });
 });

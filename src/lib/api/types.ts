@@ -152,7 +152,7 @@ export interface SkillProfile {
 
 export interface ErrorPattern {
   topicTag: string;
-  skill: Skill;
+  skill?: Skill;
   itemsAttempted: number;
   correctCount: number;
   accuracyRate: number;
@@ -273,7 +273,7 @@ export interface ClassDistribution {
 
 export interface ClassErrorPattern {
   topicTag: string;
-  skill: Skill;
+  skill?: Skill;
   studentCount: number;
   errorRate: number;
 }

@@ -166,4 +166,21 @@ describe("ReportsView với dữ liệu backend thật", () => {
     expect(screen.getByText("12 SV")).toBeInTheDocument();
     expect(screen.queryByText(/Đề xuất can thiệp sư phạm/i)).not.toBeInTheDocument();
   });
+
+  it("hiển thị 'Từ vựng' cho sustainable_vocab khi API không trả skill (không ép về Ngữ pháp)", async () => {
+    api.getClassErrorPatterns.mockResolvedValue([
+      {
+        topicTag: "sustainable_vocab",
+        studentCount: 7,
+        errorRate: 55,
+      },
+    ]);
+
+    renderView();
+
+    const table = await screen.findByTestId("error-patterns");
+    expect(table).toHaveTextContent("Từ vựng chủ đề môi trường (Sustainable Vocab)");
+    expect(table).toHaveTextContent("Từ vựng");
+    expect(table).not.toHaveTextContent("Ngữ pháp");
+  });
 });
