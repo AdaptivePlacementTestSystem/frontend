@@ -55,6 +55,25 @@ describe("S03 - ExamIntro Component", () => {
     expect(screen.getByTestId("intro-back")).toBeInTheDocument();
   });
 
+  it("hiển thị ngưỡng dừng SE < 0.45 nhất quán trên thông tin kỳ thi và mục Kết thúc sớm (Issue #24)", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Tối đa 25 câu hỏi \(Dừng khi SE < 0\.45\)/)).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByText(
+        /Bài thi có thể dừng sớm \(từ câu 8\) khi đạt độ tin cậy chuẩn \(SE < 0\.45\)\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/SE < 0\.35/)).not.toBeInTheDocument();
+  });
+
   it("gọi startSession khi nhấn nút xác nhận bắt đầu làm bài", async () => {
     const startSpy = vi
       .spyOn(endpoints, "startSession")

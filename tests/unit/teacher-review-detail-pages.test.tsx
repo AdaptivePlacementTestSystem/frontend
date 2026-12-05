@@ -97,6 +97,31 @@ describe("S11 - BatchReviewPage (GV vai A)", () => {
     expect(screen.getByTestId("review-reject")).toBeInTheDocument();
   });
 
+  it("formats raw topicTag such as transport_prepositions cleanly in S11 metadata bar", async () => {
+    vi.spyOn(endpoints, "getBatchItemsForReview").mockResolvedValue({
+      batchId: "batch-101",
+      batchName: "Lô A1",
+      totalCount: 1,
+      decidedCount: 0,
+      items: [{ ...mockReviewItems[0]!, topicTag: "transport_prepositions" }],
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BatchReviewPage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("review-meta")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("review-meta")).toHaveTextContent(
+      "Giới từ chỉ phương tiện (Transport Prepositions)",
+    );
+    expect(screen.getByTestId("review-meta")).not.toHaveTextContent("transport_prepositions");
+  });
+
   it("calls approveTeacherItem when Duyệt button is clicked", async () => {
     vi.spyOn(endpoints, "getBatchItemsForReview").mockResolvedValue({
       batchId: "batch-101",
@@ -245,6 +270,31 @@ describe("S35 - BatchConfirmPage (GV vai B)", () => {
     expect(screen.getAllByText(/A đã sửa/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/GV Nguyễn Văn A/i).length).toBeGreaterThan(0);
     expect(screen.getByTestId("confirm-all")).toBeInTheDocument();
+  });
+
+  it("formats raw topicTag such as transport_prepositions cleanly in S35 metadata bar", async () => {
+    vi.spyOn(endpoints, "getBatchItemsForConfirm").mockResolvedValue({
+      batchId: "batch-101",
+      batchName: "Lô A1",
+      totalCount: 1,
+      decidedCount: 0,
+      items: [{ ...mockConfirmItems[0]!, topicTag: "transport_prepositions" }],
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BatchConfirmPage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-header")).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByText("Giới từ chỉ phương tiện (Transport Prepositions)"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("transport_prepositions")).not.toBeInTheDocument();
   });
 
   it("calls confirmTeacherItem when Xác nhận is clicked", async () => {

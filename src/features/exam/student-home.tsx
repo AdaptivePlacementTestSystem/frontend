@@ -4,20 +4,29 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
-import { getActiveSession, getStudentExamRounds } from "@/lib/api/endpoints";
+import { getActiveSession, getHistory, getStudentExamRounds } from "@/lib/api/endpoints";
+import { CEFR_COLORS } from "@/lib/ui/badge-colors";
+import { cn } from "@/lib/utils";
 import { vi } from "@/messages/vi";
-import {
-  Clock,
-  ArrowRight,
-  CheckCircle2,
-  AlertTriangle,
-  PlayCircle,
-  Calendar,
-  Layers,
-} from "lucide-react";
 
-export function StudentHome() {
+const CEFR_SUBTITLES: Record<string, string> = {
+  PRE_A1: "Beginner",
+  A1: "Elementary",
+  A2: "Pre-Intermediate",
+  B1: "Intermediate",
+  B2: "Upper-Intermediate",
+  C1_PLUS: "Advanced",
+};
+
+export function StudentHome({
+  userFullName,
+  studentCode,
+}: {
+  userFullName?: string;
+  studentCode?: string | null;
+}) {
   const activeQuery = useQuery({
     queryKey: ["active-session"],
     queryFn: ({ signal }) => getActiveSession(signal),
@@ -26,6 +35,12 @@ export function StudentHome() {
   const roundsQuery = useQuery({
     queryKey: ["student-exam-rounds"],
     queryFn: ({ signal }) => getStudentExamRounds(signal),
+  });
+
+  const historyQuery = useQuery({
+    queryKey: ["history", studentCode || "me"],
+    queryFn: ({ signal }) => getHistory(studentCode || "me", signal),
+    retry: false,
   });
 
   if (activeQuery.isPending || roundsQuery.isPending) {
@@ -47,16 +62,24 @@ export function StudentHome() {
   const session = activeQuery.data?.session;
   const closed = activeQuery.data?.closedPrevious;
   const rounds = roundsQuery.data ?? [];
+  const activeRound = session?.examRoundId
+    ? rounds.find((r) => r.id === session.examRoundId)
+    : rounds.find((r) => r.sessionStatus === "IN_PROGRESS");
+
+  const latestCompleted = (historyQuery.data ?? []).find(
+    (h) => (h.status === "COMPLETED" || (!h.status && Boolean(h.completedAt))) && h.cefrLevel,
+  );
+  const latestSwatch = latestCompleted?.cefrLevel ? CEFR_COLORS[latestCompleted.cefrLevel] : null;
 
   return (
-    <div className="w-full max-w-[720px] mx-auto px-margin-mobile sm:px-margin py-8 sm:py-10 space-y-8">
-      {/* 0. Header Greeting theo Stitch UI */}
+    <div className="mx-auto w-full max-w-[720px] space-y-8 px-margin-mobile py-8 sm:px-margin sm:py-10">
+      {/* 1. Header Greeting theo Stitch S02 */}
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-on-surface tracking-tight">
-          Cổng thông tin sinh viên
+        <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
+          {userFullName ? `Xin chào, ${userFullName}` : "Cổng thông tin sinh viên"}
         </h1>
-        <p className="text-sm text-on-surface-variant">
-          Chọn kỳ thi đang mở để tham gia khảo sát và kiểm tra xếp lớp tiếng Anh thích ứng (CAT).
+        <p className="font-body-reading text-body-reading text-on-surface-variant">
+          Chọn kỳ thi đang mở để làm bài kiểm tra xếp lớp tiếng Anh thích ứng (CAT).
         </p>
       </header>
 
@@ -64,10 +87,10 @@ export function StudentHome() {
       {closed && (
         <Alert
           data-testid="closed-previous"
-          className="border-amber-500/30 bg-amber-500/10 text-amber-900 rounded-xl"
+          className="rounded-xl border-amber-500/30 bg-amber-500/10 text-amber-900"
         >
-          <AlertTriangle className="h-5 w-5 text-amber-600" />
-          <AlertDescription className="ml-2 flex items-center justify-between">
+          <MaterialIcon name="warning" size={20} className="text-amber-600" />
+          <AlertDescription className="ml-2 flex flex-wrap items-center justify-between gap-2">
             <span>
               {closed.status === "ABANDONED" ? vi.home.closedAbandoned : vi.home.closedCompleted}
             </span>
@@ -80,32 +103,33 @@ export function StudentHome() {
         </Alert>
       )}
 
-      {/* 1. Resume Banner: Màn hình S02 - Banner làm tiếp bài thi dở dang */}
+      {/* 2. Resume Banner: Màn hình S02 - Banner làm tiếp bài thi dở dang */}
       {session && (
         <section
           data-testid="resume-banner"
-          className="rounded-xl p-5 sm:p-6 bg-[#FFFBEB] border-[1.5px] border-[#F59E0B] shadow-sm transition-all hover:shadow-md"
+          className="rounded-xl border-[1.5px] border-[#F59E0B] bg-[#FFFBEB] p-5 shadow-[0_1px_3px_0_rgba(15,23,42,0.05)] transition-all hover:shadow-md sm:p-6"
         >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
-                <span className="flex h-2.5 w-2.5 rounded-full bg-[#F59E0B] animate-pulse" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[#B45309]">
+                <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-[#F59E0B]" />
+                <span className="font-label-tag text-label-tag tracking-wide text-[#B45309] uppercase">
                   Đang diễn ra
                 </span>
               </div>
-              <h2 className="text-base sm:text-lg font-bold text-[#78350F]">
-                Bạn đang có một bài thi chưa hoàn thành!
+              <h2 className="font-headline-md text-title-question font-bold text-[#78350F]">
+                {activeRound
+                  ? `Bạn đang có bài thi dở dang tại kỳ ${activeRound.title}`
+                  : "Bạn đang có một bài thi chưa hoàn thành!"}
               </h2>
-              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-[#92400E]">
-                <span className="flex items-center gap-1 font-medium">
-                  <CheckCircle2 className="h-4 w-4" />
+              <div className="flex flex-wrap items-center gap-2 font-body-sm text-body-sm text-[#92400E]">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <MaterialIcon name="timelapse" size={18} />
                   Đã hoàn thành {session.itemCount} / {session.maxItems} câu
                 </span>
-                <span>•</span>
-                <span className="flex items-center gap-1">
-                  <Clock className="h-4 w-4" />
-                  Hết hạn lúc:{" "}
+                <span>·</span>
+                <span>
+                  Hết hạn lúc{" "}
                   {new Date(session.expiresAt).toLocaleTimeString("vi-VN", {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -113,16 +137,15 @@ export function StudentHome() {
                 </span>
               </div>
             </div>
-            <div className="shrink-0 pt-2 sm:pt-0">
+            <div className="shrink-0 pt-1 sm:pt-0">
               <Button
                 asChild
-                size="lg"
                 data-testid="resume-banner-button"
-                className="w-full sm:w-auto h-12 px-6 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-semibold shadow-sm transition-colors"
+                className="inline-flex h-12 w-full items-center justify-center rounded-lg bg-primary-container px-6 font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary sm:w-auto"
               >
                 <Link href={`/student/exams/${session.examRoundId ?? session.sessionId}/take`}>
                   <span>Tiếp tục bài thi</span>
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <MaterialIcon name="arrow_forward" size={20} className="ml-2" />
                 </Link>
               </Button>
             </div>
@@ -130,11 +153,13 @@ export function StudentHome() {
         </section>
       )}
 
-      {/* 2. My Exam Rounds Section: Danh sách kỳ thi của tôi */}
+      {/* 3. My Exam Rounds Section: Danh sách kỳ thi của tôi */}
       <section data-testid="my-rounds" className="space-y-4">
         <div className="flex items-center justify-between pb-1">
-          <h2 className="text-xl font-bold text-on-surface">Kỳ thi của tôi</h2>
-          <span className="text-xs font-semibold text-on-surface-variant">
+          <h2 className="font-headline-md text-headline-md font-bold text-on-surface">
+            Kỳ thi của tôi
+          </h2>
+          <span className="font-label-tag text-label-tag font-medium text-on-surface-variant">
             {rounds.length} đợt khảo thí
           </span>
         </div>
@@ -143,9 +168,11 @@ export function StudentHome() {
           <ErrorBlock error={roundsQuery.error} onRetry={() => roundsQuery.refetch()} />
         ) : rounds.length === 0 ? (
           <div className="rounded-xl border border-dashed border-outline-variant/60 bg-surface-container-lowest p-8 text-center text-on-surface-variant">
-            <Layers className="mx-auto mb-2 h-8 w-8 text-outline" />
-            <p className="font-medium">Bạn chưa được phân công vào đợt thi nào.</p>
-            <p className="text-xs text-outline mt-1">
+            <MaterialIcon name="layers" size={32} className="mx-auto mb-2 text-outline" />
+            <p className="font-body-default text-body-default font-medium text-on-surface">
+              Bạn chưa được phân công vào đợt thi nào.
+            </p>
+            <p className="mt-1 font-body-sm text-body-sm text-outline">
               Vui lòng liên hệ quản trị viên hoặc phòng đào tạo nếu bạn cần tham gia khảo sát.
             </p>
           </div>
@@ -161,41 +188,53 @@ export function StudentHome() {
                 <article
                   key={round.id}
                   data-testid={`round-card-${idx + 1}`}
-                  className="rounded-xl border border-outline-variant/30 bg-white p-5 shadow-sm transition-all hover:shadow-md sm:p-6"
+                  className={cn(
+                    "rounded-xl border bg-surface-container-lowest p-5 transition-all sm:p-6",
+                    isOpen && !isCompleted
+                      ? "border-outline-variant/30 shadow-[0_1px_3px_0_rgba(15,23,42,0.05)] hover:shadow-[0_4px_6px_-1px_rgba(37,99,235,0.08)]"
+                      : "border-outline-variant/20 shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]",
+                    isScheduled && "opacity-85",
+                  )}
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         {isCompleted ? (
-                          <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold">
+                          <span className="inline-flex h-6 items-center rounded-full bg-primary-fixed px-2.5 font-label-tag text-label-tag font-semibold text-primary-container">
                             Đã thi {round.scoreCefr ? `• CEFR ${round.scoreCefr}` : ""}
                           </span>
                         ) : isInProgress ? (
-                          <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">
+                          <span className="inline-flex h-6 items-center rounded-full bg-amber-100 px-2.5 font-label-tag text-label-tag font-semibold text-amber-800">
                             Đang làm dở
                           </span>
                         ) : isOpen ? (
-                          <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold">
+                          <span className="inline-flex h-6 items-center rounded-full bg-[#ECFDF5] px-2.5 font-label-tag text-label-tag font-semibold text-[#065F46]">
                             Đang mở
                           </span>
                         ) : isScheduled ? (
-                          <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">
+                          <span className="inline-flex h-6 items-center rounded-full bg-[#F1F5F9] px-2.5 font-label-tag text-label-tag font-semibold text-[#64748B]">
                             Chưa mở
                           </span>
                         ) : (
-                          <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
+                          <span className="inline-flex h-6 items-center rounded-full bg-[#F1F5F9] px-2.5 font-label-tag text-label-tag font-semibold text-[#64748B]">
                             Đã đóng
                           </span>
                         )}
-                        <span className="text-xs text-on-surface-variant font-medium">
-                          CAT • Mô hình Rasch 1PL
+                        <span className="font-label-tag text-label-tag text-on-surface-variant">
+                          CAT · Rasch Model
                         </span>
                       </div>
 
-                      <h3 className="text-lg font-bold text-on-surface">{round.title}</h3>
+                      <h3 className="font-headline-md text-title-question font-bold tracking-tight text-on-surface">
+                        {round.title}
+                      </h3>
 
-                      <p className="flex items-center gap-1.5 text-xs text-on-surface-variant">
-                        <Calendar className="h-3.5 w-3.5 text-outline" />
+                      <p className="flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant">
+                        <MaterialIcon
+                          name={isCompleted ? "check_circle" : isScheduled ? "event" : "schedule"}
+                          size={16}
+                          className="shrink-0 text-outline"
+                        />
                         <span>
                           {new Date(round.opensAt).toLocaleTimeString("vi-VN", {
                             hour: "2-digit",
@@ -208,7 +247,7 @@ export function StudentHome() {
                             day: "2-digit",
                             month: "2-digit",
                           })}{" "}
-                          • {round.durationMinutes} phút • Tối đa 25 câu
+                          · {round.durationMinutes} phút · tối đa 25 câu
                         </span>
                       </p>
                     </div>
@@ -219,40 +258,39 @@ export function StudentHome() {
                           asChild
                           variant="outline"
                           data-testid="view-result"
-                          className="w-full sm:w-auto h-11 px-5 rounded-lg border-primary text-primary hover:bg-primary/5 font-semibold"
+                          className="inline-flex h-12 w-full items-center justify-center rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-5 font-label-primary text-label-primary text-on-surface transition-colors hover:bg-surface-container-low sm:w-auto"
                         >
                           <Link href={`/student/results/${round.sessionId}`}>
-                            <span>Xem kết quả</span>
-                            <ArrowRight className="ml-1.5 h-4 w-4" />
+                            <span>Chi tiết</span>
                           </Link>
                         </Button>
                       ) : isInProgress ? (
                         <Button
                           asChild
                           data-testid="resume-exam"
-                          className="w-full sm:w-auto h-11 px-5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+                          className="inline-flex h-12 w-full items-center justify-center rounded-lg bg-primary-container px-6 font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary sm:w-auto"
                         >
                           <Link href={`/student/exams/${round.id}/take`}>
                             <span>Tiếp tục làm bài</span>
-                            <PlayCircle className="ml-1.5 h-4 w-4" />
+                            <MaterialIcon name="play_arrow" size={20} className="ml-1.5" />
                           </Link>
                         </Button>
                       ) : isOpen ? (
                         <Button
                           asChild
                           data-testid="start-exam"
-                          className="w-full sm:w-auto h-11 px-6 rounded-lg bg-primary hover:bg-primary/90 text-white font-semibold shadow-sm"
+                          className="inline-flex h-12 w-full items-center justify-center rounded-lg bg-primary-container px-6 font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary sm:w-auto"
                         >
                           <Link href={`/student/exams/${round.id}`}>
                             <span>Bắt đầu bài thi</span>
-                            <ArrowRight className="ml-1.5 h-4 w-4" />
+                            <MaterialIcon name="arrow_forward" size={20} className="ml-2" />
                           </Link>
                         </Button>
                       ) : (
                         <Button
                           disabled
                           variant="ghost"
-                          className="w-full sm:w-auto h-11 px-5 rounded-lg bg-slate-100 text-slate-400 font-medium cursor-not-allowed"
+                          className="inline-flex h-12 w-full cursor-not-allowed items-center justify-center rounded-lg bg-surface-container-high px-6 font-label-primary text-label-primary font-medium text-on-surface-variant/60 sm:w-auto"
                         >
                           {isScheduled ? "Chưa đến giờ" : "Đã kết thúc"}
                         </Button>
@@ -265,6 +303,92 @@ export function StudentHome() {
           </div>
         )}
       </section>
+
+      {/* 4. Latest Result Section (Stitch S02) */}
+      {latestCompleted && latestCompleted.cefrLevel && latestSwatch && (
+        <section className="space-y-3" data-testid="latest-result">
+          <div className="flex items-center justify-between pb-1">
+            <h2 className="font-headline-md text-headline-md font-bold text-on-surface">
+              Kết quả gần nhất
+            </h2>
+            <Link
+              href="/student/history"
+              className="inline-flex items-center font-label-primary text-body-sm font-semibold text-primary-container transition-colors hover:text-primary"
+            >
+              <span>Lịch sử bài thi</span>
+              <MaterialIcon name="arrow_forward" size={16} className="ml-1" />
+            </Link>
+          </div>
+
+          <div className="rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-6 shadow-[0_1px_3px_0_rgba(15,23,42,0.05)]">
+            <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-5">
+                <div
+                  className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl shadow-sm"
+                  style={{ backgroundColor: latestSwatch.bg, color: latestSwatch.fg }}
+                >
+                  <span className="font-headline-xl text-headline-lg leading-none font-bold">
+                    {vi.cefrLevel[latestCompleted.cefrLevel]}
+                  </span>
+                  <span className="mt-0.5 font-label-tag text-[10px] font-bold tracking-wider uppercase">
+                    CEFR
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-label-tag text-label-tag font-semibold text-teal">
+                      {CEFR_SUBTITLES[latestCompleted.cefrLevel] ?? latestCompleted.cefrLevel}
+                    </span>
+                    {latestCompleted.theta !== null && latestCompleted.theta !== undefined && (
+                      <>
+                        <span className="text-[12px] text-outline-variant">•</span>
+                        <span className="font-label-tag text-label-tag text-on-surface-variant">
+                          Theta ước lượng:{" "}
+                          {latestCompleted.theta >= 0
+                            ? `+${latestCompleted.theta.toFixed(2)}`
+                            : latestCompleted.theta.toFixed(2)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <p className="font-headline-md text-body-reading font-semibold text-on-surface">
+                    {latestCompleted.examRoundTitle ?? "Kỳ thi xếp lớp tiếng Anh"}
+                  </p>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant">
+                    {latestCompleted.completedAt
+                      ? `Ngày ${new Date(latestCompleted.completedAt).toLocaleDateString("vi-VN")} · `
+                      : ""}
+                    {latestCompleted.itemsAdministered} câu
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex w-full items-center justify-end border-t border-outline-variant/20 pt-4 sm:w-auto sm:border-t-0 sm:pt-0">
+                <Link
+                  href={`/student/results/${latestCompleted.sessionId}`}
+                  className="group inline-flex items-center font-label-primary text-label-primary font-semibold text-primary-container transition-colors hover:text-primary"
+                >
+                  <span>Xem kết quả</span>
+                  <MaterialIcon
+                    name="arrow_forward"
+                    size={18}
+                    className="ml-1 transition-transform group-hover:translate-x-1"
+                  />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 5. Footer Academic Context Note */}
+      <footer className="flex flex-col items-center justify-between gap-2 border-t border-outline-variant/20 pt-4 font-body-sm text-body-sm text-on-surface-variant sm:flex-row">
+        <div className="flex items-center gap-2">
+          <MaterialIcon name="verified" size={16} className="text-outline" />
+          <span>Hệ thống khảo thí CAT thích ứng dựa trên mô hình đo lường Rasch</span>
+        </div>
+        <span className="text-[12px]">Chuẩn CEFR 2026</span>
+      </footer>
     </div>
   );
 }
