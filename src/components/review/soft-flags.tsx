@@ -1,11 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import {
+  DuplicateCompareModal,
+  type ComparableItem,
+} from "@/components/review/duplicate-compare-modal";
 import type { ItemFlag } from "@/lib/api/types";
 
 interface SoftFlagsProps {
   flags?: ItemFlag[];
+  currentItem?: ComparableItem | null;
 }
 
 const REASON_LABELS: Record<string, string> = {
@@ -22,7 +28,9 @@ const REASON_LABELS: Record<string, string> = {
   CEFR_TARGET_MISMATCH: "Độ khó câu hỏi có thể lệch so với mức CEFR mục tiêu",
 };
 
-export function SoftFlags({ flags }: SoftFlagsProps) {
+export function SoftFlags({ flags, currentItem }: SoftFlagsProps) {
+  const [compareDuplicateId, setCompareDuplicateId] = useState<string | null>(null);
+
   if (!flags || flags.length === 0) return null;
 
   return (
@@ -37,16 +45,27 @@ export function SoftFlags({ flags }: SoftFlagsProps) {
               </AlertTitle>
               <AlertDescription className="text-xs text-amber-800 space-y-1">
                 {flag.reasonCodes.map((code) => (
-                  <div key={code} className="flex items-center gap-1.5">
+                  <div key={code} className="flex flex-wrap items-center gap-1.5">
                     <span>• {REASON_LABELS[code] || code}</span>
-                    {flag.suspectedDuplicateId && code.startsWith("DUPLICATE_") && (
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] py-0 px-1 text-amber-700 border-amber-400"
-                      >
-                        Mã câu nghi trùng: {flag.suspectedDuplicateId.slice(0, 8)}...
-                      </Badge>
-                    )}
+                    {flag.suspectedDuplicateId &&
+                      code.startsWith("DUPLICATE_") &&
+                      (currentItem ? (
+                        <button
+                          type="button"
+                          onClick={() => setCompareDuplicateId(flag.suspectedDuplicateId!)}
+                          className="inline-flex cursor-pointer items-center rounded border border-amber-400 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-900 underline decoration-amber-400 underline-offset-2 transition-colors hover:bg-amber-100"
+                          title="Bấm để so sánh 2 câu hỏi"
+                        >
+                          Mã câu nghi trùng: {flag.suspectedDuplicateId}
+                        </button>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] py-0 px-1 text-amber-700 border-amber-400 font-mono"
+                        >
+                          Mã câu nghi trùng: {flag.suspectedDuplicateId}
+                        </Badge>
+                      ))}
                   </div>
                 ))}
               </AlertDescription>
@@ -54,6 +73,16 @@ export function SoftFlags({ flags }: SoftFlagsProps) {
           </div>
         </Alert>
       ))}
+      {currentItem && (
+        <DuplicateCompareModal
+          open={Boolean(compareDuplicateId)}
+          onOpenChange={(open) => {
+            if (!open) setCompareDuplicateId(null);
+          }}
+          currentItem={currentItem}
+          suspectedDuplicateId={compareDuplicateId}
+        />
+      )}
     </div>
   );
 }

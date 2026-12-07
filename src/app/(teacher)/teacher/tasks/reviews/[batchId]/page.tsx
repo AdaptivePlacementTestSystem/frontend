@@ -389,7 +389,7 @@ export default function BatchReviewPage() {
 
               <CardContent className="pt-4 space-y-4">
                 {/* Soft Flags Warning */}
-                <SoftFlags flags={currentItem.flags} />
+                <SoftFlags flags={currentItem.flags} currentItem={currentItem} />
 
                 {/* Edit Error Alert if any */}
                 {editError && (

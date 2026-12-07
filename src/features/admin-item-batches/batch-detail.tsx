@@ -5,6 +5,10 @@ import { ArrowLeft, X } from "lucide-react";
 import { BatchDeadlines } from "./batch-deadlines";
 import { BatchReassign } from "./batch-reassign";
 import { formatCheckResults } from "./check-reason-labels";
+import {
+  DuplicateCompareModal,
+  type ComparableItem,
+} from "@/components/review/duplicate-compare-modal";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
@@ -43,6 +47,10 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
   const [activeModal, setActiveModal] = useState<
     null | "reassignA" | "changeB" | "deadlines" | "cancelPending"
   >(null);
+  const [compareTarget, setCompareTarget] = useState<{
+    item: ComparableItem;
+    duplicateId: string;
+  } | null>(null);
   const q = useQuery({
     queryKey: ["admin-item-batch", batchId, page],
     queryFn: ({ signal }) =>
@@ -383,9 +391,35 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
                             }`}
                           >
                             {check.checkpointLabel}: {check.reasonText}
-                            {check.suspectedDuplicateId
-                              ? ` (câu nghi trùng: ${check.suspectedDuplicateId})`
-                              : ""}
+                            {check.suspectedDuplicateId && (
+                              <>
+                                {" · câu nghi trùng: "}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCompareTarget({
+                                      item: {
+                                        id: item.id,
+                                        content: item.content,
+                                        options: item.options,
+                                        correctAnswer: item.correctAnswer,
+                                        skill: item.skill,
+                                        cefrTarget: item.cefrTarget,
+                                        topicTag: item.topicTag,
+                                        irtB: item.irtB,
+                                        status: item.status,
+                                        explanation: item.explanation?.content ?? null,
+                                      },
+                                      duplicateId: check.suspectedDuplicateId!,
+                                    })
+                                  }
+                                  className="inline-flex cursor-pointer items-center rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-900 underline decoration-amber-400 underline-offset-2 transition-colors hover:bg-amber-100"
+                                  title="Bấm để so sánh 2 câu hỏi"
+                                >
+                                  {check.suspectedDuplicateId}
+                                </button>
+                              </>
+                            )}
                           </p>
                         ))}
                       </details>
@@ -484,6 +518,14 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
           </button>
         </div>
       </section>
+      <DuplicateCompareModal
+        open={Boolean(compareTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCompareTarget(null);
+        }}
+        currentItem={compareTarget?.item ?? null}
+        suspectedDuplicateId={compareTarget?.duplicateId ?? null}
+      />
     </div>
   );
 }

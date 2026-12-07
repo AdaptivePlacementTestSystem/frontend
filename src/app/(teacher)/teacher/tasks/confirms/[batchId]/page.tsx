@@ -374,7 +374,7 @@ export default function BatchConfirmPage() {
 
               <CardContent className="pt-4 space-y-4">
                 {/* Flags if any */}
-                <SoftFlags flags={currentItem.flags} />
+                <SoftFlags flags={currentItem.flags} currentItem={currentItem} />
 
                 {/* Metadata */}
                 <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-md bg-muted/40 text-xs text-muted-foreground border">
