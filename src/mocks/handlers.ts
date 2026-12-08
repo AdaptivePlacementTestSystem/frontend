@@ -384,6 +384,84 @@ export function createHandlers(db: MockDb): HttpHandler[] {
     }),
     // DC-32 (#106): không còn POST/PUT/DELETE/clone/approve/reject câu hỏi bằng form — câu vào hệ thống qua lô.
 
+    // ───────── Hộp việc kiểm duyệt câu hỏi cho Giảng viên (S33, S11, S34, S35) ─────────
+    http.get(`${API}/teacher/tasks/reviews`, ({ request }: Req) => {
+      const u = authUser(request);
+      if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
+      if (u.role !== "TEACHER") return err(403, "FORBIDDEN", "Không có quyền");
+      const reviewItems = db.items.filter(
+        (i) => i.status === "DRAFT" || i.status === "FIRST_APPROVED",
+      );
+      const pendingReviews = reviewItems.filter((i) => i.status === "DRAFT").length;
+      const pendingConfirms = db.items.filter((i) => i.status === "FIRST_APPROVED").length;
+      return HttpResponse.json({
+        batches: [
+          {
+            batchId: "batch-mock-1",
+            batchName: "Lô câu hỏi mẫu 01",
+            totalAssigned: reviewItems.length,
+            decidedCount: reviewItems.length - pendingReviews,
+            pendingCount: pendingReviews,
+            dueAt: new Date(db.now() + 3 * 86400_000).toISOString(),
+            isOverdue: false,
+          },
+        ],
+        stats: { pendingReviews, pendingConfirms },
+      });
+    }),
+    http.get(`${API}/teacher/tasks/reviews/:batchId`, ({ request, params }: Req) => {
+      const u = authUser(request);
+      if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
+      if (u.role !== "TEACHER") return err(403, "FORBIDDEN", "Không có quyền");
+      const reviewItems = db.items.filter(
+        (i) => i.status === "DRAFT" || i.status === "FIRST_APPROVED",
+      );
+      const dueAt = new Date(db.now() + 3 * 86400_000).toISOString();
+      return HttpResponse.json({
+        batchId: String(params.batchId),
+        batchName: "Lô câu hỏi mẫu 01",
+        totalCount: reviewItems.length,
+        decidedCount: reviewItems.filter((i) => i.status !== "DRAFT").length,
+        items: reviewItems.map((it) => ({
+          id: it.id,
+          content: it.content,
+          options: it.options,
+          correctAnswer: it.correctAnswer,
+          skill: it.skill,
+          cefrTarget: it.cefrTarget,
+          topicTag: it.topicTag ?? null,
+          irtB: it.irtB,
+          status: it.status,
+          explanation:
+            typeof it.explanation === "string" ? it.explanation : (it.explanation?.general ?? ""),
+          firstReview: {
+            dueAt,
+            action: it.status === "FIRST_APPROVED" ? "APPROVE" : null,
+            reviewedAt: it.status === "FIRST_APPROVED" ? new Date(db.now()).toISOString() : null,
+            comment: null,
+            originalSnapshot: null,
+          },
+          secondReview: null,
+          hasEdited: false,
+          flags: [],
+        })),
+      });
+    }),
+    http.post(`${API}/teacher/items/:id/approve`, ({ request, params }: Req) => {
+      const u = authUser(request);
+      if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
+      if (u.role !== "TEACHER") return err(403, "FORBIDDEN", "Không có quyền");
+      const it = db.items.find((x) => x.id === String(params.id));
+      if (!it) return err(404, "NOT_FOUND", "Không tìm thấy câu hỏi");
+      it.status = "FIRST_APPROVED";
+      return HttpResponse.json({
+        success: true,
+        itemId: it.id,
+        status: it.status,
+        batchFinalized: false,
+      });
+    }),
+
     // ───────── Báo cáo ─────────
     http.get(`${API}/reports/class-distribution`, ({ request }: Req) => {
       const u = authUser(request);

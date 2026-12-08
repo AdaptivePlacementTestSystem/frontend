@@ -1,29 +1,38 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { getNextItem, submitResponse } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/errors";
 import { errorMessage } from "@/lib/api/error-message";
 import { notifyError } from "@/lib/api/notify-error";
 import { OPTION_KEYS, type ExamItem, type OptionKey, type SessionMeta } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
 import { vi } from "@/messages/vi";
 import { formatClock, useCountdown } from "./use-countdown";
-import {
-  Clock,
-  ArrowRight,
-  CheckCircle2,
-  Circle,
-  AlertCircle,
-  WifiOff,
-  Keyboard,
-  ShieldCheck,
-} from "lucide-react";
+
+function renderQuestionContent(text: string): ReactNode {
+  const parts = text.split(/(_{3,})/g);
+  if (parts.length === 1) return text;
+  return parts.map((part, idx) =>
+    /^_{3,}$/.test(part) ? (
+      <span
+        key={idx}
+        className="mx-1 inline-block border-b-2 border-primary px-3 py-0.5 font-semibold tracking-wide text-primary"
+      >
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
 
 interface QuestionProps {
   sessionId: string;
@@ -44,7 +53,7 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
   const [networkError, setNetworkError] = useState(false);
 
   const left = useCountdown(session.expiresAt, session.serverTime, receivedAt);
-  const isUrgent = left !== null && left < 300; // Còn dưới 5 phút
+  const isUrgent = left !== null && left < 300; // Còn dưới 5 phút (DESIGN.md: đỏ tĩnh #DC2626, KHÔNG nhấp nháy)
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -101,9 +110,9 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
   }, []);
 
   const handleSubmit = useCallback(() => {
-    if (!choice || submit.isPending || !isOnline) return;
+    if (!choice || submit.isPending || !isOnline || expired) return;
     submit.mutate({ itemId: item.id, response: choice });
-  }, [choice, submit, isOnline, item.id]);
+  }, [choice, submit, isOnline, expired, item.id]);
 
   // Phím tắt bàn phím: A-D hoặc 1-4, Enter để nộp
   useEffect(() => {
@@ -128,77 +137,91 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
   const skillName = item.skill === "VOCABULARY" ? "Từ vựng" : "Ngữ pháp";
 
   return (
-    <div className="w-full max-w-[800px] mx-auto space-y-4">
+    <div className="mx-auto flex w-full max-w-[800px] flex-col gap-5 select-none">
       {/* Banner khi mất kết nối mạng */}
       {!isOnline && (
         <div
           data-testid="offline-banner"
-          className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-amber-900 flex items-center justify-between text-xs"
+          className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-[13px] text-amber-900"
         >
           <div className="flex items-center gap-2">
-            <WifiOff className="h-4 w-4 text-amber-600 shrink-0" />
-            <span className="font-semibold">
-              Mất kết nối mạng. Đáp án của bạn được giữ tạm thời và sẽ gửi lại khi có mạng.
+            <MaterialIcon name="wifi_off" size={20} className="shrink-0 text-amber-600" />
+            <span className="font-medium">
+              Mất kết nối mạng. Đáp án của bạn được giữ tạm và sẽ gửi lại khi có mạng.
             </span>
           </div>
+          <span className="hidden rounded bg-amber-100 px-2 py-0.5 font-mono text-xs text-amber-700 sm:inline-block">
+            Tự động kết nối lại...
+          </span>
         </div>
       )}
 
-      {/* Khung bài thi tập trung L-FOCUS */}
-      <section
-        data-testid="exam-card"
-        className="rounded-2xl border border-outline-variant/30 bg-white p-6 sm:p-8 shadow-sm space-y-6 select-none"
-      >
-        {/* Top Header: Câu hỏi & Đồng hồ đếm ngược */}
-        <div className="flex items-center justify-between pb-4 border-b border-outline-variant/20">
-          <div className="space-y-0.5">
-            <span
-              data-testid="question-index"
-              className="text-sm font-bold text-on-surface sm:text-base"
-            >
-              Câu {session.itemCount + 1}{" "}
-              <span className="text-xs font-normal text-on-surface-variant">(tối đa 25)</span>
+      {/* L-FOCUS Assessment Top Bar (tách riêng theo Stitch S04) */}
+      <div className="flex w-full items-center justify-between rounded-xl border border-outline-variant/30 bg-surface-container-lowest px-5 py-4 shadow-sm sm:px-6">
+        <div className="flex items-center gap-2.5" data-testid="question-index">
+          <span className="flex h-2.5 w-2.5 animate-pulse rounded-full bg-primary-container" />
+          <div className="flex items-baseline gap-1.5">
+            <span className="font-headline-md text-headline-md text-on-surface">
+              Câu {session.itemCount + 1}
             </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span
-              data-testid="question-skill"
-              className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold"
-            >
-              {skillName}
+            <span className="font-body-sm text-body-sm text-on-surface-variant">
+              (tối đa {session.maxItems})
             </span>
-
-            {left !== null && (
-              <div
-                data-testid="timer"
-                role="timer"
-                aria-live={isUrgent ? "assertive" : "off"}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-mono text-sm font-bold tracking-wide transition-colors ${
-                  isUrgent
-                    ? "bg-amber-100 text-amber-900 animate-pulse border border-amber-300"
-                    : "bg-slate-100 text-slate-800"
-                }`}
-              >
-                <Clock className="h-4 w-4" />
-                <span>{formatClock(left)}</span>
-              </div>
-            )}
           </div>
         </div>
 
-        {/* Nội dung câu hỏi */}
-        <div className="py-2">
-          <h2
-            data-testid="question-content"
-            className="text-lg font-semibold text-on-surface leading-relaxed sm:text-xl"
+        <div className="flex items-center gap-3">
+          <span
+            data-testid="question-skill"
+            className="hidden items-center rounded-full bg-surface-container px-2.5 py-0.5 font-label-tag text-label-tag text-on-surface-variant sm:inline-flex"
           >
-            {item.content}
-          </h2>
+            {skillName}
+          </span>
+
+          {left !== null && (
+            <div
+              data-testid="timer"
+              role="timer"
+              aria-live={isUrgent ? "assertive" : "off"}
+              className={cn(
+                "flex items-center gap-2 rounded-lg border px-3.5 py-1.5 transition-colors",
+                isUrgent
+                  ? "border-[#DC2626]/40 bg-error-container/50 text-[#DC2626]"
+                  : "border-outline-variant/40 bg-surface-container-low text-on-surface",
+              )}
+            >
+              <MaterialIcon
+                name="timer"
+                size={20}
+                className={isUrgent ? "text-[#DC2626]" : "text-primary"}
+              />
+              <span className="font-timer-display text-timer-display font-bold tracking-wider">
+                {formatClock(left)}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Main Question Container (L-FOCUS) */}
+      <section
+        aria-label="Nội dung bài thi"
+        data-testid="exam-card"
+        className="relative flex w-full flex-col gap-6 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-6 shadow-sm sm:p-8"
+      >
+        {/* Question Prompt */}
+        <div className="py-2" data-testid="question-content">
+          <h1 className="font-headline-md text-headline-md leading-relaxed font-medium text-on-surface">
+            {renderQuestionContent(item.content)}
+          </h1>
         </div>
 
-        {/* 4 Phương án A, B, C, D */}
-        <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Phương án trả lời">
+        {/* 4 Multiple Choice Options (A, B, C, D) */}
+        <div
+          className="flex flex-col gap-3 pt-2"
+          role="radiogroup"
+          aria-label="Danh sách phương án trả lời"
+        >
           {OPTION_KEYS.map((key) => {
             const isSelected = choice === key;
             return (
@@ -210,96 +233,97 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
                 data-option={key}
                 aria-checked={isSelected}
                 onClick={() => handleSelect(key)}
-                className={`group w-full min-h-[58px] px-4 sm:px-5 py-3 rounded-xl flex items-center justify-between text-left transition-all duration-150 cursor-pointer ${
+                className={cn(
+                  "group flex min-h-[58px] w-full cursor-pointer items-center justify-between rounded-[10px] px-4 py-3 text-left transition-all duration-150 sm:px-5",
                   isSelected
-                    ? "border-2 border-primary bg-blue-50/70 shadow-sm"
-                    : "border border-outline-variant/60 bg-white hover:bg-slate-50"
-                }`}
+                    ? "border-2 border-primary bg-primary-fixed/20 shadow-sm"
+                    : "border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low",
+                )}
               >
-                <div className="flex items-center gap-3 flex-1 min-w-0 pr-2">
+                <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-2">
                   <span
-                    className={`flex items-center justify-center w-8 h-8 rounded-lg font-bold text-sm shrink-0 transition-colors ${
+                    className={cn(
+                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-headline-md text-title-question font-semibold transition-colors",
                       isSelected
-                        ? "bg-primary text-white"
-                        : "bg-slate-100 text-slate-700 group-hover:bg-slate-200"
-                    }`}
+                        ? "bg-primary text-on-primary"
+                        : "bg-surface-container-high text-on-surface-variant",
+                    )}
                   >
                     {key}
                   </span>
                   <span
-                    className={`text-sm sm:text-base leading-relaxed ${
-                      isSelected
-                        ? "font-semibold text-on-surface"
-                        : "text-on-surface-variant font-normal"
-                    }`}
+                    className={cn(
+                      "font-title-question text-title-question leading-relaxed text-on-surface",
+                      isSelected ? "font-semibold" : "font-normal",
+                    )}
                   >
                     {item.options[key]}
                   </span>
                 </div>
 
-                <div className="shrink-0">
-                  {isSelected ? (
-                    <CheckCircle2 className="h-5 w-5 text-primary" />
-                  ) : (
-                    <Circle className="h-5 w-5 text-slate-300" />
-                  )}
-                </div>
+                {isSelected && (
+                  <MaterialIcon name="check_circle" size={24} className="shrink-0 text-primary" />
+                )}
               </button>
             );
           })}
         </div>
 
-        {/* Thanh điều khiển đáy: Phím tắt & Nút Nộp đáp án */}
-        <div className="pt-4 border-t border-outline-variant/20 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex flex-col gap-1 text-xs text-on-surface-variant">
-            <div className="flex items-center gap-1.5">
-              <Keyboard className="h-3.5 w-3.5 text-outline" />
+        {/* Bottom Controls & Submit Action */}
+        <div className="mt-2 flex flex-col items-center justify-between gap-4 border-t border-outline-variant/20 pt-5 sm:flex-row">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant">
+              <MaterialIcon name="keyboard" size={18} className="text-outline" />
               <span>
-                Phím tắt: bấm{" "}
-                <kbd className="px-1 py-0.5 rounded bg-slate-100 font-mono font-bold text-slate-800">
+                Phím tắt nhanh: bấm{" "}
+                <kbd className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[11px] font-semibold text-on-surface">
                   A
                 </kbd>
                 ,{" "}
-                <kbd className="px-1 py-0.5 rounded bg-slate-100 font-mono font-bold text-slate-800">
+                <kbd className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[11px] font-semibold text-on-surface">
                   B
                 </kbd>
                 ,{" "}
-                <kbd className="px-1 py-0.5 rounded bg-slate-100 font-mono font-bold text-slate-800">
+                <kbd className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[11px] font-semibold text-on-surface">
                   C
                 </kbd>
                 ,{" "}
-                <kbd className="px-1 py-0.5 rounded bg-slate-100 font-mono font-bold text-slate-800">
+                <kbd className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[11px] font-semibold text-on-surface">
                   D
                 </kbd>{" "}
                 hoặc{" "}
-                <kbd className="px-1 py-0.5 rounded bg-slate-100 font-mono font-bold text-slate-800">
+                <kbd className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[11px] font-semibold text-on-surface">
                   1-4
                 </kbd>
               </span>
             </div>
-            <span className="text-[11px] text-outline ml-5">
-              (Chọn 1 đáp án trước khi bấm Nộp hoặc nhấn Enter)
+            <span className="ml-6 text-[11px] text-outline">
+              (Vui lòng chọn 1 đáp án trước khi bấm Nộp hoặc nhấn Enter)
             </span>
           </div>
 
-          <div className="flex flex-col items-end gap-1.5 w-full sm:w-auto">
+          <div className="flex w-full flex-col items-end gap-1.5 sm:w-auto">
             <Button
               type="button"
               data-testid="submit-answer"
-              disabled={!choice || submit.isPending || !isOnline}
+              disabled={!choice || submit.isPending || !isOnline || expired}
               onClick={handleSubmit}
-              className={`w-full sm:w-[200px] h-12 rounded-xl font-semibold shadow-sm transition-all duration-150 ${
-                choice && isOnline
-                  ? "bg-primary hover:bg-primary/90 text-white"
-                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
-              }`}
+              className={cn(
+                "flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl font-label-primary text-label-primary font-semibold shadow-sm transition-all duration-150 sm:w-[220px]",
+                choice && isOnline && !expired
+                  ? "cursor-pointer bg-primary-container text-on-primary hover:bg-primary"
+                  : "cursor-not-allowed bg-slate-200 text-slate-400",
+              )}
             >
               {submit.isPending ? (
-                <span>Đang ghi nhận...</span>
+                <>
+                  <MaterialIcon name="progress_activity" size={20} className="animate-spin" />
+                  <span>Đang ghi nhận...</span>
+                </>
               ) : (
                 <>
                   <span>Nộp đáp án</span>
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <MaterialIcon name="arrow_forward" size={20} />
                 </>
               )}
             </Button>
@@ -307,20 +331,38 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
             {networkError && (
               <div
                 id="submit-error-msg"
-                className="text-xs text-rose-600 font-medium flex items-center gap-1"
+                className="flex items-center gap-1 text-[12px] font-medium text-error"
               >
-                <AlertCircle className="h-3.5 w-3.5" />
+                <MaterialIcon name="error" size={16} />
                 <span>Không gửi được đáp án. Vui lòng thử lại.</span>
               </div>
             )}
           </div>
         </div>
+
+        {/* Timeout Overlay (Stitch S04) */}
+        {expired && (
+          <div
+            data-testid="timeout-overlay"
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center rounded-xl bg-surface/90 p-6 text-center shadow-lg backdrop-blur-sm"
+          >
+            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-error/10 text-error">
+              <MaterialIcon name="progress_activity" size={32} className="animate-spin" />
+            </div>
+            <h3 className="mb-1 text-headline-md font-semibold text-on-surface">
+              Đã hết thời gian làm bài
+            </h3>
+            <p className="max-w-md text-body-default text-on-surface-variant">
+              Hệ thống đang ghi nhận kết quả của bạn và chuẩn bị chuyển sang màn hình tiếp theo...
+            </p>
+          </div>
+        )}
       </section>
 
-      {/* Dòng bảo đảm bảo mật */}
-      <div className="flex items-center justify-center gap-2 text-xs text-on-surface-variant/70">
-        <ShieldCheck className="h-4 w-4" />
-        <span>Thuật toán CAT Rasch 1PL • Dữ liệu bài thi được lưu tự động</span>
+      {/* Micro Visual Guarantee of Adaptive Item Delivery */}
+      <div className="flex w-full items-center justify-center gap-2 font-body-sm text-[12px] text-on-surface-variant/70">
+        <MaterialIcon name="verified_user" size={15} />
+        <span>Thuật toán Rasch CAT • Bài thi được lưu và bảo mật tự động</span>
       </div>
     </div>
   );
@@ -374,9 +416,9 @@ export function ExamRunner({ sessionId }: { sessionId: string }) {
   const current = next.data;
   if (current.kind === "finished") {
     return (
-      <div className="text-center py-12 space-y-3">
-        <div className="w-12 h-12 rounded-full bg-blue-50 text-primary mx-auto flex items-center justify-center">
-          <CheckCircle2 className="h-6 w-6" />
+      <div className="space-y-3 py-12 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-fixed text-primary">
+          <MaterialIcon name="check_circle" size={24} />
         </div>
         <p className="text-base font-semibold text-on-surface">Đang tổng hợp kết quả bài thi...</p>
       </div>
