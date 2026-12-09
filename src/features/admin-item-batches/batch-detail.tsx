@@ -1,9 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { BatchDeadlines } from "./batch-deadlines";
 import { BatchReassign } from "./batch-reassign";
+import { formatCheckResults } from "./check-reason-labels";
+import {
+  DuplicateCompareModal,
+  type ComparableItem,
+} from "@/components/review/duplicate-compare-modal";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
@@ -39,6 +44,13 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
   const [actionError, setActionError] = useState("");
   const [rejectComments, setRejectComments] = useState<Record<string, string>>({});
   const [cancelReason, setCancelReason] = useState("");
+  const [activeModal, setActiveModal] = useState<
+    null | "reassignA" | "changeB" | "deadlines" | "cancelPending"
+  >(null);
+  const [compareTarget, setCompareTarget] = useState<{
+    item: ComparableItem;
+    duplicateId: string;
+  } | null>(null);
   const q = useQuery({
     queryKey: ["admin-item-batch", batchId, page],
     queryFn: ({ signal }) =>
@@ -142,6 +154,38 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
               Import vào ngân hàng
             </button>
           )}
+          {batch.status === "IN_REVIEW" && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveModal("reassignA")}
+                className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-2xs transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              >
+                Giao lại câu chưa duyệt
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveModal("changeB")}
+                className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-2xs transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              >
+                Đổi giảng viên xác nhận B
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveModal("deadlines")}
+                className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-2xs transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              >
+                Điều chỉnh hạn chung
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveModal("cancelPending")}
+                className="cursor-pointer rounded-lg border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-700 shadow-2xs transition-colors hover:bg-red-50"
+              >
+                Hủy câu chờ duyệt
+              </button>
+            </>
+          )}
         </div>
         {actionError && (
           <p role="alert" className="mt-3 text-sm text-red-700">
@@ -149,53 +193,89 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
           </p>
         )}
       </section>
-      {batch.status === "IN_REVIEW" && (
-        <BatchReassign
-          batchId={batchId}
-          confirmerId={batch.confirmer?.id}
-          onSaved={() => {
-            void q.refetch();
-          }}
-        />
-      )}
-      {batch.status === "IN_REVIEW" && (
-        <BatchDeadlines
-          batchId={batchId}
-          onSaved={() => {
-            void q.refetch();
-          }}
-        />
-      )}
-      {batch.status === "IN_REVIEW" && (
-        <section className="space-y-2 rounded-xl bg-white p-4">
-          <h2 className="font-semibold">Hủy các câu còn chờ duyệt</h2>
-          <p>
-            Chỉ các câu chưa hoàn tất vòng A hoặc B được chuyển sang đã loại; kết quả đã có được giữ
-            lại.
-          </p>
-          <label className="block">
-            Lý do hủy{" "}
-            <textarea
-              maxLength={500}
-              value={cancelReason}
-              onChange={(event) => setCancelReason(event.target.value)}
-              className="block w-full rounded border p-2"
-            />
-          </label>
-          <button
-            type="button"
-            disabled={actionBusy || !cancelReason.trim()}
-            onClick={() => {
-              if (window.confirm("Hủy các câu còn chờ duyệt trong lô?"))
-                void action(`/item-batches/${batchId}/cancel-pending`, {
-                  reason: cancelReason.trim(),
-                });
-            }}
-            className="rounded border px-3 py-2 disabled:opacity-50"
+      {batch.status === "IN_REVIEW" && activeModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setActiveModal(null)}
+        >
+          <div
+            className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-2 shadow-xl"
+            onClick={(event) => event.stopPropagation()}
           >
-            Hủy câu chờ duyệt
-          </button>
-        </section>
+            <button
+              type="button"
+              aria-label="Đóng hộp thoại"
+              onClick={() => setActiveModal(null)}
+              className="absolute right-4 top-4 cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="size-4" />
+            </button>
+            {(activeModal === "reassignA" || activeModal === "changeB") && (
+              <BatchReassign
+                batchId={batchId}
+                confirmerId={batch.confirmer?.id}
+                mode={activeModal}
+                onSaved={() => {
+                  void q.refetch();
+                }}
+              />
+            )}
+            {activeModal === "deadlines" && (
+              <BatchDeadlines
+                batchId={batchId}
+                onSaved={() => {
+                  void q.refetch();
+                }}
+              />
+            )}
+            {activeModal === "cancelPending" && (
+              <section className="space-y-3 rounded-xl bg-white p-4">
+                <h2 className="font-semibold">Hủy các câu còn chờ duyệt</h2>
+                <p className="text-sm text-slate-600">
+                  Chỉ các câu chưa hoàn tất vòng A hoặc B được chuyển sang đã loại; kết quả đã có
+                  được giữ lại.
+                </p>
+                <label className="block text-sm">
+                  Lý do hủy{" "}
+                  <textarea
+                    maxLength={500}
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-slate-200 p-2"
+                  />
+                </label>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal(null)}
+                    className="cursor-pointer rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionBusy || !cancelReason.trim()}
+                    onClick={() => {
+                      if (window.confirm("Hủy các câu còn chờ duyệt trong lô?")) {
+                        void action(`/item-batches/${batchId}/cancel-pending`, {
+                          reason: cancelReason.trim(),
+                        }).then(() => {
+                          setCancelReason("");
+                          setActiveModal(null);
+                        });
+                      }
+                    }}
+                    className="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  >
+                    Hủy câu chờ duyệt
+                  </button>
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
       )}
       {batch.status === "GENERATING" && generationJob && (
         <div role="status" className="rounded bg-amber-50 p-4">
@@ -296,13 +376,50 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
                             </li>
                           ))}
                         </ul>
-                        {item.explanation?.content && <p>Giải thích: {item.explanation.content}</p>}
-                        {item.checkResults?.map((check, i) => (
-                          <p key={i}>
-                            {check.checkpoint}: {check.reasonCodes.join(", ")}
-                            {check.suspectedDuplicateId
-                              ? ` · câu nghi trùng ${check.suspectedDuplicateId}`
-                              : ""}
+                        {item.explanation?.content && (
+                          <p className="mt-1">Giải thích: {item.explanation.content}</p>
+                        )}
+                        {formatCheckResults(item.checkResults).map((check) => (
+                          <p
+                            key={check.key}
+                            className={`mt-1 text-xs ${
+                              check.level === "HARD"
+                                ? "text-red-700"
+                                : check.level === "SOFT"
+                                  ? "text-amber-700"
+                                  : "text-emerald-700"
+                            }`}
+                          >
+                            {check.checkpointLabel}: {check.reasonText}
+                            {check.suspectedDuplicateId && (
+                              <>
+                                {" · câu nghi trùng: "}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCompareTarget({
+                                      item: {
+                                        id: item.id,
+                                        content: item.content,
+                                        options: item.options,
+                                        correctAnswer: item.correctAnswer,
+                                        skill: item.skill,
+                                        cefrTarget: item.cefrTarget,
+                                        topicTag: item.topicTag,
+                                        irtB: item.irtB,
+                                        status: item.status,
+                                        explanation: item.explanation?.content ?? null,
+                                      },
+                                      duplicateId: check.suspectedDuplicateId!,
+                                    })
+                                  }
+                                  className="inline-flex cursor-pointer items-center rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-900 underline decoration-amber-400 underline-offset-2 transition-colors hover:bg-amber-100"
+                                  title="Bấm để so sánh 2 câu hỏi"
+                                >
+                                  {check.suspectedDuplicateId}
+                                </button>
+                              </>
+                            )}
                           </p>
                         ))}
                       </details>
@@ -401,6 +518,14 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
           </button>
         </div>
       </section>
+      <DuplicateCompareModal
+        open={Boolean(compareTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCompareTarget(null);
+        }}
+        currentItem={compareTarget?.item ?? null}
+        suspectedDuplicateId={compareTarget?.duplicateId ?? null}
+      />
     </div>
   );
 }

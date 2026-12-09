@@ -376,7 +376,7 @@ export default function BatchConfirmPage() {
             />
 
             {/* Flags if any */}
-            <SoftFlags flags={currentItem.flags} />
+            <SoftFlags flags={currentItem.flags} currentItem={currentItem} />
 
             {/* Question View: C-DIFF if edited, or standard read-only view */}
             {currentItem.hasEdited || currentItem.firstReview?.originalSnapshot ? (

@@ -1,12 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import {
+  DuplicateCompareModal,
+  type ComparableItem,
+} from "@/components/review/duplicate-compare-modal";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import type { ItemFlag } from "@/lib/api/types";
 
 interface SoftFlagsProps {
   flags?: ItemFlag[];
+  currentItem?: ComparableItem | null;
 }
 
 const REASON_LABELS: Record<string, string> = {
@@ -28,7 +34,8 @@ interface DeduplicatedReason {
   suspectedDuplicateId?: string | null;
 }
 
-export function SoftFlags({ flags }: SoftFlagsProps) {
+export function SoftFlags({ flags, currentItem }: SoftFlagsProps) {
+  const [compareDuplicateId, setCompareDuplicateId] = useState<string | null>(null);
   if (!flags || flags.length === 0) return null;
 
   // Khử trùng lặp các mã cảnh báo từ nhiều lần kiểm tra trước khi hiển thị
@@ -69,20 +76,41 @@ export function SoftFlags({ flags }: SoftFlagsProps) {
                   className="flex flex-wrap items-center gap-1.5"
                 >
                   <span>• {REASON_LABELS[item.code] || item.code}</span>
-                  {item.suspectedDuplicateId && item.code.startsWith("DUPLICATE_") && (
-                    <Badge
-                      variant="outline"
-                      className="border-amber-400 bg-white/70 px-1.5 py-0 text-[11px] font-medium text-amber-800"
-                    >
-                      Mã câu nghi trùng: {item.suspectedDuplicateId.slice(0, 8)}...
-                    </Badge>
-                  )}
+                  {item.suspectedDuplicateId &&
+                    item.code.startsWith("DUPLICATE_") &&
+                    (currentItem ? (
+                      <button
+                        type="button"
+                        onClick={() => setCompareDuplicateId(item.suspectedDuplicateId!)}
+                        className="inline-flex cursor-pointer items-center rounded border border-amber-400 bg-white/90 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-900 underline decoration-amber-400 underline-offset-2 transition-colors hover:bg-amber-100"
+                        title="Bấm để so sánh 2 câu hỏi"
+                      >
+                        Mã câu nghi trùng: {item.suspectedDuplicateId}
+                      </button>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-400 bg-white/70 px-1.5 py-0 text-[11px] font-medium text-amber-800"
+                      >
+                        Mã câu nghi trùng: {item.suspectedDuplicateId.slice(0, 8)}...
+                      </Badge>
+                    ))}
                 </div>
               ))}
             </AlertDescription>
           </div>
         </div>
       </Alert>
+      {currentItem && (
+        <DuplicateCompareModal
+          open={Boolean(compareDuplicateId)}
+          onOpenChange={(open) => {
+            if (!open) setCompareDuplicateId(null);
+          }}
+          currentItem={currentItem}
+          suspectedDuplicateId={compareDuplicateId}
+        />
+      )}
     </div>
   );
 }

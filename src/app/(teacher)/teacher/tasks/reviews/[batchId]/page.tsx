@@ -404,7 +404,7 @@ export default function BatchReviewPage() {
             />
 
             {/* Soft Flags Warning (Deduplicated) */}
-            <SoftFlags flags={currentItem.flags} />
+            <SoftFlags flags={currentItem.flags} currentItem={currentItem} />
 
             {/* Edit Error Alert if any */}
             {editError && (
