@@ -6,7 +6,7 @@ import { Providers } from "@/components/providers";
 const beVietnamPro = Be_Vietnam_Pro({
   weight: ["400", "500", "600", "700"],
   subsets: ["latin", "vietnamese"],
-  variable: "--font-sans",
+  variable: "--font-be-vietnam",
 });
 
 const geistMono = Geist_Mono({

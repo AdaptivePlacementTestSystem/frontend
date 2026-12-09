@@ -10,6 +10,7 @@ import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { getItem } from "@/lib/api/endpoints";
 import { OPTION_KEYS } from "@/lib/api/types";
 import { parseExplanation } from "@/lib/explanation";
+import { formatTopicLabel } from "@/lib/ui/topic-labels";
 import { vi } from "@/messages/vi";
 
 export function ItemDetailView({ id }: { id: string }) {
@@ -63,7 +64,7 @@ export function ItemDetailView({ id }: { id: string }) {
           </ul>
           <p className="text-muted-foreground">
             {vi.skill[it.skill]} · {it.cefrTarget} · b = {it.irtB.toFixed(1)}
-            {it.topicTag ? ` · ${it.topicTag}` : ""}
+            {it.topicTag ? ` · ${formatTopicLabel(it.topicTag)}` : ""}
           </p>
           {exp ? (
             <div className="rounded-md bg-muted p-3" data-testid="explanation">

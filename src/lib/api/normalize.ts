@@ -186,7 +186,9 @@ export function normalizeSessionResult(raw: unknown): SessionResult {
   const rawErrorPatterns = Array.isArray(raw.errorPatterns) ? (raw.errorPatterns as Rec[]) : [];
   const errorPatterns = rawErrorPatterns.map((e, index) => {
     const topicTag = String(e.topicTag ?? e.topic ?? `Chủ điểm ${index + 1}`);
-    const skill = (e.skill as Skill) ?? "GRAMMAR";
+    const rawSkill = typeof e.skill === "string" ? e.skill.trim().toUpperCase() : undefined;
+    const skill =
+      rawSkill === "VOCABULARY" || rawSkill === "GRAMMAR" ? (rawSkill as Skill) : undefined;
     const correctCount = typeof e.correctCount === "number" ? e.correctCount : 0;
     const itemsAttempted =
       typeof e.itemsAttempted === "number"

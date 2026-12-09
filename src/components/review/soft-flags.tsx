@@ -7,6 +7,7 @@ import {
   DuplicateCompareModal,
   type ComparableItem,
 } from "@/components/review/duplicate-compare-modal";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import type { ItemFlag } from "@/lib/api/types";
 
 interface SoftFlagsProps {
@@ -28,51 +29,78 @@ const REASON_LABELS: Record<string, string> = {
   CEFR_TARGET_MISMATCH: "Độ khó câu hỏi có thể lệch so với mức CEFR mục tiêu",
 };
 
+interface DeduplicatedReason {
+  code: string;
+  suspectedDuplicateId?: string | null;
+}
+
 export function SoftFlags({ flags, currentItem }: SoftFlagsProps) {
   const [compareDuplicateId, setCompareDuplicateId] = useState<string | null>(null);
-
   if (!flags || flags.length === 0) return null;
 
+  // Khử trùng lặp các mã cảnh báo từ nhiều lần kiểm tra trước khi hiển thị
+  const seen = new Set<string>();
+  const uniqueReasons: DeduplicatedReason[] = [];
+  for (const flag of flags) {
+    for (const code of flag.reasonCodes) {
+      const dupId = code.startsWith("DUPLICATE_") ? (flag.suspectedDuplicateId ?? "") : "";
+      const key = `${code}::${dupId}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueReasons.push({
+          code,
+          suspectedDuplicateId: flag.suspectedDuplicateId,
+        });
+      }
+    }
+  }
+
+  if (uniqueReasons.length === 0) return null;
+
   return (
-    <div className="space-y-2 mb-4" data-testid="review-flags">
-      {flags.map((flag, idx) => (
-        <Alert key={idx} variant="default" className="border-amber-300 bg-amber-50 text-amber-900">
-          <div className="flex items-start gap-2">
-            <span className="font-bold text-amber-600">(!)</span>
-            <div className="space-y-1">
-              <AlertTitle className="text-xs font-semibold text-amber-900">
-                Cảnh báo mềm (Gợi ý kiểm tra)
-              </AlertTitle>
-              <AlertDescription className="text-xs text-amber-800 space-y-1">
-                {flag.reasonCodes.map((code) => (
-                  <div key={code} className="flex flex-wrap items-center gap-1.5">
-                    <span>• {REASON_LABELS[code] || code}</span>
-                    {flag.suspectedDuplicateId &&
-                      code.startsWith("DUPLICATE_") &&
-                      (currentItem ? (
-                        <button
-                          type="button"
-                          onClick={() => setCompareDuplicateId(flag.suspectedDuplicateId!)}
-                          className="inline-flex cursor-pointer items-center rounded border border-amber-400 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-900 underline decoration-amber-400 underline-offset-2 transition-colors hover:bg-amber-100"
-                          title="Bấm để so sánh 2 câu hỏi"
-                        >
-                          Mã câu nghi trùng: {flag.suspectedDuplicateId}
-                        </button>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] py-0 px-1 text-amber-700 border-amber-400 font-mono"
-                        >
-                          Mã câu nghi trùng: {flag.suspectedDuplicateId}
-                        </Badge>
-                      ))}
-                  </div>
-                ))}
-              </AlertDescription>
-            </div>
+    <div className="mb-2" data-testid="review-flags">
+      <Alert
+        variant="default"
+        className="rounded-xl border border-amber-300/80 bg-amber-50/90 px-4 py-3 text-amber-900 shadow-xs"
+      >
+        <div className="flex items-start gap-2.5">
+          <MaterialIcon name="warning" size={20} className="mt-0.5 shrink-0 text-amber-600" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <AlertTitle className="text-body-sm font-semibold text-amber-900">
+              Cảnh báo mềm (Gợi ý kiểm tra — {uniqueReasons.length} lưu ý)
+            </AlertTitle>
+            <AlertDescription className="space-y-1 text-body-sm text-amber-800">
+              {uniqueReasons.map((item) => (
+                <div
+                  key={`${item.code}-${item.suspectedDuplicateId ?? ""}`}
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  <span>• {REASON_LABELS[item.code] || item.code}</span>
+                  {item.suspectedDuplicateId &&
+                    item.code.startsWith("DUPLICATE_") &&
+                    (currentItem ? (
+                      <button
+                        type="button"
+                        onClick={() => setCompareDuplicateId(item.suspectedDuplicateId!)}
+                        className="inline-flex cursor-pointer items-center rounded border border-amber-400 bg-white/90 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-900 underline decoration-amber-400 underline-offset-2 transition-colors hover:bg-amber-100"
+                        title="Bấm để so sánh 2 câu hỏi"
+                      >
+                        Mã câu nghi trùng: {item.suspectedDuplicateId}
+                      </button>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-400 bg-white/70 px-1.5 py-0 text-[11px] font-medium text-amber-800"
+                      >
+                        Mã câu nghi trùng: {item.suspectedDuplicateId.slice(0, 8)}...
+                      </Badge>
+                    ))}
+                </div>
+              ))}
+            </AlertDescription>
           </div>
-        </Alert>
-      ))}
+        </div>
+      </Alert>
       {currentItem && (
         <DuplicateCompareModal
           open={Boolean(compareDuplicateId)}
