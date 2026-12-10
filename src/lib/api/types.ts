@@ -165,8 +165,10 @@ export interface ErrorPattern {
 export interface SessionResult {
   sessionId: string;
   completedAt: string | null;
-  cefrLevel: CefrLevel;
-  cefrConfidence: CefrConfidence;
+  /** `null` khi backend chưa trả hoặc trả giá trị không hợp lệ — UI hiển thị "Chưa có". */
+  cefrLevel: CefrLevel | null;
+  /** `null` khi backend chưa trả hoặc trả giá trị không hợp lệ — UI hiển thị "Chưa có". */
+  cefrConfidence: CefrConfidence | null;
   boundaryEffect: boolean;
   ability: { theta: number | null; standardError: number | null; ci95: [number, number] | null };
   skillProfiles: SkillProfile[];

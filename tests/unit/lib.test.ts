@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, toApiError } from "@/lib/api/errors";
+import { toApiError } from "@/lib/api/errors";
 import { errorMessage } from "@/lib/api/error-message";
 import {
   normalizeNextItem,
@@ -90,15 +90,41 @@ describe("normalize — chống lộ đáp án", () => {
       sessionId: "s1",
       thetaFinal: 0.12,
       seFinal: 0.3,
-      stoppingReason: "SE_REACHED",
+      stoppingReason: "SE_THRESHOLD",
       totalItems: 18,
       durationSeconds: 1200,
     });
     expect(res.ability.theta).toBe(0.12);
     expect(res.ability.standardError).toBe(0.3);
-    expect(res.meta.stoppingReason).toBe("SE_REACHED");
+    expect(res.meta.stoppingReason).toBe("SE_THRESHOLD");
     expect(res.meta.itemsAdministered).toBe(18);
     expect(res.meta.durationSeconds).toBe(1200);
+  });
+
+  it("normalizeSessionResult không bịa giá trị thiếu: trả null thay vì 0.35/B1/Cao/SE_REACHED", () => {
+    const res = normalizeSessionResult({ sessionId: "s-missing" });
+    expect(res.ability.theta).toBeNull();
+    expect(res.ability.standardError).toBeNull();
+    expect(res.ability.ci95).toBeNull();
+    expect(res.cefrLevel).toBeNull();
+    expect(res.cefrConfidence).toBeNull();
+    expect(res.meta.stoppingReason).toBeNull();
+  });
+
+  it("normalizeSessionResult giữ nguyên số liệu hợp lệ (theta 0 vẫn là 0, không bị coi là thiếu)", () => {
+    const res = normalizeSessionResult({
+      sessionId: "s-valid",
+      thetaFinal: 0,
+      seFinal: 0.31,
+      cefrLevel: "A2",
+      cefrConfidence: "MEDIUM",
+      stoppingReason: "MAX_ITEMS_REACHED",
+    });
+    expect(res.ability.theta).toBe(0);
+    expect(res.ability.standardError).toBe(0.31);
+    expect(res.cefrLevel).toBe("A2");
+    expect(res.cefrConfidence).toBe("MEDIUM");
+    expect(res.meta.stoppingReason).toBe("MAX_ITEMS_REACHED");
   });
 
   it("normalizeReview chuẩn hóa câu trả lời từ backend sang ReviewEntry an toàn", () => {

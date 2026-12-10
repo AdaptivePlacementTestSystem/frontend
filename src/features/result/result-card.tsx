@@ -83,47 +83,44 @@ export function ResultCard({
         ci95?: [number, number] | null;
       })
     | undefined;
-  const rawCi = abilityObj?.confidenceInterval95 ??
-    abilityObj?.ci95 ??
-    rawRes.confidenceInterval95 ?? [0, 0];
+  // Không bịa giá trị thiếu: chỉ giữ số liệu thật, còn lại `null` để UI hiển thị "Chưa có".
+  const rawCi =
+    abilityObj?.confidenceInterval95 ?? abilityObj?.ci95 ?? rawRes.confidenceInterval95 ?? null;
   const ability = {
-    theta: result.ability?.theta ?? rawRes.thetaFinal ?? rawRes.theta ?? 0,
-    standardError: result.ability?.standardError ?? rawRes.seFinal ?? rawRes.standardError ?? 0.35,
-    ci95: rawCi,
+    theta: result.ability?.theta ?? rawRes.thetaFinal ?? rawRes.theta ?? null,
+    standardError: result.ability?.standardError ?? rawRes.seFinal ?? rawRes.standardError ?? null,
+    ci95: Array.isArray(rawCi) && rawCi.length === 2 ? (rawCi as [number, number]) : null,
   };
   const meta = result.meta ?? {
     itemsAdministered: rawRes.totalItems ?? rawRes.itemsAdministered ?? 0,
     durationSeconds: rawRes.durationSeconds ?? 0,
-    stoppingReason:
-      (rawRes.stoppingReason as SessionResult["meta"]["stoppingReason"]) ?? "SE_REACHED",
+    stoppingReason: (rawRes.stoppingReason as SessionResult["meta"]["stoppingReason"]) ?? null,
   };
-  const cefrKey: CefrLevel =
-    result.cefrLevel && result.cefrLevel in CEFR_DESCRIPTIONS ? result.cefrLevel : "B1";
-  const cefrInfo = CEFR_DESCRIPTIONS[cefrKey];
-  const cefrSwatch = CEFR_COLORS[cefrKey];
+  const cefrKey: CefrLevel | null =
+    result.cefrLevel && result.cefrLevel in CEFR_DESCRIPTIONS ? result.cefrLevel : null;
+  const cefrInfo = cefrKey ? CEFR_DESCRIPTIONS[cefrKey] : null;
+  const cefrSwatch = cefrKey ? CEFR_COLORS[cefrKey] : null;
   const cefrConfidenceMap = vi.cefrConfidence as Record<string, string>;
-  const confidenceDisplay =
-    cefrConfidenceMap[result.cefrConfidence] ??
-    (rawRes.confidenceLevel ? cefrConfidenceMap[rawRes.confidenceLevel] : undefined) ??
-    result.cefrConfidence ??
-    "Cao";
+  const rawConfidence = result.cefrConfidence ?? rawRes.confidenceLevel ?? null;
+  const confidenceDisplay = (rawConfidence && cefrConfidenceMap[rawConfidence]) || "Chưa có";
 
   // Stopping reason label
-  const stopReason: string = String(meta?.stoppingReason ?? rawRes.stoppingReason ?? "SE_REACHED");
+  const stopReason: string | null = meta?.stoppingReason ?? rawRes.stoppingReason ?? null;
   const isSeStop = stopReason === "SE_REACHED" || stopReason === "SE_THRESHOLD";
   const isMaxItemsStop = stopReason === "MAX_ITEMS" || stopReason === "MAX_ITEMS_REACHED";
   const isBoundaryStop = stopReason === "BOUNDARY" || stopReason === "ITEM_BANK_BOUNDARY";
   const isTimeoutStop = stopReason === "TIMEOUT";
   const stoppingReasonMap = vi.stoppingReason as Record<string, string>;
-  const stopReasonText =
-    stoppingReasonMap[stopReason] ??
-    (isSeStop
-      ? "Đạt ngưỡng tin cậy (SE < 0.45)"
-      : isMaxItemsStop
-        ? "Đã hoàn thành tối đa 25 câu hỏi"
-        : isTimeoutStop
-          ? "Hết thời gian làm bài"
-          : "Đã hoàn tất quy trình khảo thí thích ứng");
+  const stopReasonText = stopReason
+    ? (stoppingReasonMap[stopReason] ??
+      (isSeStop
+        ? "Đạt ngưỡng tin cậy (SE < 0.45)"
+        : isMaxItemsStop
+          ? "Đã hoàn thành tối đa 25 câu hỏi"
+          : isTimeoutStop
+            ? "Hết thời gian làm bài"
+            : "Chưa có"))
+    : "Chưa có";
 
   const rawSkills: Array<
     SessionResult["skillProfiles"][number] & { questionsCount?: number; total?: number }
@@ -147,12 +144,12 @@ export function ResultCard({
     grammarProfile?.itemsAdministered ?? grammarExt?.questionsCount ?? grammarExt?.total ?? 0;
   const grammarCorrect = grammarProfile?.correctCount ?? 0;
 
-  // Position on CEFR scale bar (0% to 100%)
-  const levelIndex = CEFR_LEVELS.indexOf(cefrKey);
+  // Position on CEFR scale bar (0% to 100%) — chỉ đặt vị trí khi có mức CEFR thật.
+  const levelIndex = cefrKey ? CEFR_LEVELS.indexOf(cefrKey) : -1;
   const scalePercent =
     levelIndex >= 0
       ? Math.min(95, Math.max(5, ((levelIndex + 0.5) / CEFR_LEVELS.length) * 100))
-      : 58;
+      : 0;
 
   type ExtendedErrorPattern = ErrorPattern & {
     topic?: string;
@@ -241,21 +238,29 @@ export function ResultCard({
         {/* CEFR Pill Badge (6-tier palette per DESIGN.md) */}
         <div className="my-space-sm flex flex-col items-center">
           <div
-            className="flex items-center justify-center rounded-full px-8 py-3 shadow-md transition-transform duration-200 hover:scale-105"
-            style={{ backgroundColor: cefrSwatch.bg, color: cefrSwatch.fg }}
+            className={cn(
+              "flex items-center justify-center rounded-full px-8 py-3 shadow-md transition-transform duration-200",
+              cefrSwatch ? "hover:scale-105" : "bg-surface-container",
+            )}
+            style={
+              cefrSwatch ? { backgroundColor: cefrSwatch.bg, color: cefrSwatch.fg } : undefined
+            }
           >
             <span
               data-testid="cefr-level"
-              className="font-headline-xl text-[36px] leading-none font-extrabold tracking-tight"
+              className={cn(
+                "font-headline-xl text-[36px] leading-none font-extrabold tracking-tight",
+                !cefrSwatch && "text-on-surface-variant",
+              )}
             >
-              {vi.cefrLevel[cefrKey]}
+              {cefrKey ? vi.cefrLevel[cefrKey] : "Chưa có"}
             </span>
           </div>
           <h1 className="mt-space-md font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
-            CEFR: {cefrInfo.title}
+            CEFR: {cefrInfo ? cefrInfo.title : "Chưa có"}
           </h1>
           <p className="mt-space-xs max-w-lg font-body-default text-body-default text-on-surface-variant">
-            {cefrInfo.desc}
+            {cefrInfo ? cefrInfo.desc : "Chưa có đủ dữ liệu để xác định mức CEFR cho bài thi này."}
           </p>
         </div>
 
@@ -344,21 +349,23 @@ export function ResultCard({
                 />
               ))}
             </div>
-            {/* Position Marker */}
-            <div
-              className="absolute -top-3.5 flex -translate-x-1/2 flex-col items-center transition-all duration-300"
-              style={{ left: `${scalePercent}%` }}
-            >
-              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary shadow-md ring-4 ring-white">
-                <div className="h-2 w-2 rounded-full bg-white" />
-              </div>
+            {/* Position Marker — chỉ hiển thị khi đã có mức CEFR thật */}
+            {cefrKey && (
               <div
-                data-testid="cefr-position-marker"
-                className="mt-1 rounded bg-primary px-2 py-0.5 font-label-tag text-[10px] font-bold whitespace-nowrap text-on-primary shadow-sm"
+                className="absolute -top-3.5 flex -translate-x-1/2 flex-col items-center transition-all duration-300"
+                style={{ left: `${scalePercent}%` }}
               >
-                Bạn ở đây
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary shadow-md ring-4 ring-white">
+                  <div className="h-2 w-2 rounded-full bg-white" />
+                </div>
+                <div
+                  data-testid="cefr-position-marker"
+                  className="mt-1 rounded bg-primary px-2 py-0.5 font-label-tag text-[10px] font-bold whitespace-nowrap text-on-primary shadow-sm"
+                >
+                  Bạn ở đây
+                </div>
               </div>
-            </div>
+            )}
           </div>
           {/* Labels */}
           <div className="mt-6 grid grid-cols-6 text-center font-label-tag text-label-tag font-medium text-on-surface-variant">
