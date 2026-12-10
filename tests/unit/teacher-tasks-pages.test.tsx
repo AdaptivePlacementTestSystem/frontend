@@ -127,5 +127,9 @@ describe("S34 - ConfirmTasksPage", () => {
     expect(screen.getByText(/Đã xác nhận: 10/i)).toBeInTheDocument();
     expect(screen.getByText(/Đã loại: 2/i)).toBeInTheDocument();
     expect(screen.getByTestId("open-confirm-batch-batch-202")).toBeInTheDocument();
+
+    // Copy nghiệp vụ tự nhiên, không lộ mã kỹ thuật nội bộ
+    expect(screen.getByText(/Đối chiếu nội dung trước và sau khi chỉnh sửa/)).toBeInTheDocument();
+    expect(screen.queryByText(/C-DIFF/)).not.toBeInTheDocument();
   });
 });

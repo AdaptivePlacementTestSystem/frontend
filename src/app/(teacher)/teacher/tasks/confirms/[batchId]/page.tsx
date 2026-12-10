@@ -378,13 +378,13 @@ export default function BatchConfirmPage() {
             {/* Flags if any */}
             <SoftFlags flags={currentItem.flags} currentItem={currentItem} />
 
-            {/* Question View: C-DIFF if edited, or standard read-only view */}
+            {/* Question view: comparison when edited, otherwise read-only */}
             {currentItem.hasEdited || currentItem.firstReview?.originalSnapshot ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <MaterialIcon name="difference" size={20} className="text-primary" />
                   <h2 className="font-title-question text-title-question text-on-surface">
-                    Bản so sánh đối chiếu C-DIFF (Bản gốc vs Bản GV A đã sửa)
+                    So sánh nội dung trước và sau khi giảng viên chỉnh sửa
                   </h2>
                 </div>
                 <DiffViewer
@@ -613,7 +613,8 @@ export default function BatchConfirmPage() {
             <DialogTitle>{vi.tasks.confirmAllTitle}</DialogTitle>
             <DialogDescription>
               Toàn bộ {undecidedCount} câu hỏi đang chờ xác nhận trong lô này sẽ được duyệt đạt và
-              chuyển sang trạng thái Đã xác nhận (vòng 2). Thao tác này sẽ ghi nhận log kiểm toán.
+              chuyển sang trạng thái Đã xác nhận vòng 2. Thao tác này được ghi lại để tra cứu về
+              sau.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">

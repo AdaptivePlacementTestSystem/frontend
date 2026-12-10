@@ -684,9 +684,9 @@ export default function BatchReviewPage() {
       <Dialog open={isDiffOpen} onOpenChange={setIsDiffOpen}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>So sánh với bản gốc (C-DIFF)</DialogTitle>
+            <DialogTitle>So sánh với nội dung trước khi chỉnh sửa</DialogTitle>
             <DialogDescription>
-              Đối chiếu nội dung bản gốc (Import / AI) và bản chỉnh sửa hiện tại của GV A.
+              Đối chiếu nội dung câu hỏi trước và sau khi giảng viên chỉnh sửa.
             </DialogDescription>
           </DialogHeader>
           {currentItem && (

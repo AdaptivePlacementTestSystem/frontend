@@ -108,7 +108,7 @@ export default function ReviewTasksPage() {
                   <DueBadge dueAt={batch.dueAt} />
                 </div>
 
-                {/* C-PROGRESS Block (Stitch) */}
+                {/* Progress block (Stitch) */}
                 <div
                   className="flex flex-col gap-space-sm rounded-xl bg-surface-container-low p-space-md"
                   data-testid="batch-progress"
