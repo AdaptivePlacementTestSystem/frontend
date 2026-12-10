@@ -11,10 +11,12 @@ import type {
 } from "./types";
 import { OPTION_KEYS } from "./types";
 import {
+  SESSION_STATUSES,
   SKILLS,
   STOPPING_REASONS,
   type CefrConfidenceValue as CefrConfidence,
   type CefrLevelValue as CefrLevel,
+  type SessionStatusValue as SessionStatus,
   type SkillValue as Skill,
   type StoppingReasonValue as StoppingReason,
 } from "@apt/shared-types";
@@ -73,7 +75,12 @@ export function normalizeNextItem(raw: unknown): NextItemResult {
       ? (raw.reason as StoppingReason)
       : "SE_THRESHOLD";
     if (typeof raw.sessionId !== "string") throw new ApiError(0, "UNKNOWN", "Thiếu mã phiên.");
-    return { kind: "finished", reason, sessionId: raw.sessionId };
+    const sessionStatus = SESSION_STATUSES.includes(raw.sessionStatus as SessionStatus)
+      ? (raw.sessionStatus as SessionStatus)
+      : undefined;
+    return sessionStatus
+      ? { kind: "finished", reason, sessionId: raw.sessionId, sessionStatus }
+      : { kind: "finished", reason, sessionId: raw.sessionId };
   }
   if (isRec(raw) && raw.kind === "item") {
     return { kind: "item", session: toSessionMeta(raw.session), item: toExamItem(raw.item) };

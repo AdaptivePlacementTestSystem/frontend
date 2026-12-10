@@ -115,11 +115,13 @@ export interface ExamItem {
 
 export type NextItemResult =
   | { kind: "item"; session: SessionMeta; item: ExamItem }
-  | { kind: "finished"; reason: StoppingReason; sessionId: string };
+  | { kind: "finished"; reason: StoppingReason; sessionId: string; sessionStatus?: SessionStatus };
 
 export interface SubmitResult {
   accepted: true;
   shouldStop: boolean;
+  stoppingReason?: StoppingReason;
+  sessionStatus?: SessionStatus;
 }
 
 export interface ActiveSession {
