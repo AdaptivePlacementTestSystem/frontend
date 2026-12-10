@@ -79,7 +79,20 @@ export function ExamIntro({ roundId }: { roundId: string }) {
   const round = roundQuery.data;
   const hasInProgressSession =
     Boolean(inProgressSessionId) || round.sessionStatus === "IN_PROGRESS";
+  const isCompleted = round.sessionStatus === "COMPLETED";
   const isOpen = round.effectiveStatus === "OPEN";
+  const startDisabled = start.isPending || !isOpen || hasInProgressSession || isCompleted;
+  const startBlockedReason = start.isPending
+    ? null
+    : hasInProgressSession
+      ? "Bạn đang có một bài thi dở dang. Hãy tiếp tục bài thi đó trước khi bắt đầu lượt mới."
+      : isCompleted
+        ? "Bạn đã hoàn thành bài thi của kỳ này nên không thể bắt đầu lại."
+        : !isOpen
+          ? round.effectiveStatus === "SCHEDULED"
+            ? "Kỳ thi chưa mở nên chưa thể bắt đầu làm bài."
+            : "Kỳ thi đã đóng nên không thể bắt đầu làm bài."
+          : null;
   const closing = formatClosingSummary(round.closesAt);
 
   return (
@@ -316,11 +329,21 @@ export function ExamIntro({ roundId }: { roundId: string }) {
             Đồng hồ chỉ bắt đầu chạy khi bạn bấm &apos;Tôi đã hiểu, bắt đầu làm bài&apos;.
           </p>
 
+          {startBlockedReason && (
+            <p
+              data-testid="start-blocked-reason"
+              className="flex items-start gap-2 rounded-lg bg-surface-container-low p-3 font-body-sm text-body-sm text-on-surface-variant"
+            >
+              <MaterialIcon name="info" size={18} className="mt-0.5 shrink-0 text-primary" />
+              <span>{startBlockedReason}</span>
+            </p>
+          )}
+
           {/* Nút hành động */}
           <div className="flex flex-col items-center justify-between gap-space-sm pt-space-xs sm:flex-row-reverse">
             <Button
               onClick={() => start.mutate()}
-              disabled={start.isPending}
+              disabled={startDisabled}
               data-testid="confirm-start"
               className="flex h-12 w-full cursor-pointer items-center justify-center gap-space-xs rounded-xl bg-primary-container px-space-xl font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary sm:w-auto"
             >

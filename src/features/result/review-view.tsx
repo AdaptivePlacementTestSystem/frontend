@@ -276,6 +276,18 @@ export function ReviewView({
             Chưa có dữ liệu câu hỏi hoặc câu trả lời nào cho phiên thi này.
           </AlertDescription>
         </Alert>
+      ) : filteredEntries.length === 0 ? (
+        <Alert
+          data-testid="review-empty-filter"
+          className="rounded-xl border bg-surface-container-low/50 p-4"
+        >
+          <MaterialIcon name="info" size={18} className="text-outline" />
+          <AlertDescription className="text-body-default text-on-surface-variant">
+            {filter === "wrong"
+              ? "Bạn không có câu sai nào trong bài thi này."
+              : "Không có câu hỏi nào khớp bộ lọc này."}
+          </AlertDescription>
+        </Alert>
       ) : (
         <div className="flex flex-col gap-space-sm" data-testid="review-list">
           {filteredEntries.map((e, idx) => {

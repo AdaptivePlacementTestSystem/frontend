@@ -14,27 +14,10 @@ import {
 import { ApiError } from "@/lib/api/errors";
 import { notifyError } from "@/lib/api/notify-error";
 import type { ExportType } from "@/lib/api/types";
+import { CEFR_SUB_LABELS, CEFR_THETA_RANGES } from "@/lib/cefr";
 import { CEFR_COLORS } from "@/lib/ui/badge-colors";
 import { formatErrorSkill, formatTopicLabel } from "@/lib/ui/topic-labels";
 import { vi } from "@/messages/vi";
-
-const CEFR_SHORT_LABELS: Record<CefrLevel, string> = {
-  PRE_A1: "Dưới chuẩn cơ sở",
-  A1: "Beginner",
-  A2: "Elementary",
-  B1: "Intermediate",
-  B2: "Upper-Intermediate",
-  C1_PLUS: "Advanced",
-};
-
-const CEFR_DESCRIPTIONS: Record<CefrLevel, string> = {
-  PRE_A1: "Cần học lại chương trình dự bị tăng cường",
-  A1: "Xếp vào lớp General English 1",
-  A2: "Xếp vào lớp General English 2",
-  B1: "Nhóm chuẩn đầu vào học kỳ chuyên ngành",
-  B2: "Miễn thi 2 học phần cơ sở",
-  C1_PLUS: "Đạt chuẩn đầu ra chuẩn bị xét học bổng",
-};
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -244,7 +227,7 @@ export function ReportsView() {
                     {vi.cefrLevel[dominantLevel]}
                   </span>
                   <span className="rounded-md bg-surface-container px-2 py-0.5 font-label-tag text-label-tag text-on-surface-variant">
-                    {CEFR_SHORT_LABELS[dominantLevel]}
+                    {CEFR_SUB_LABELS[dominantLevel]}
                   </span>
                 </div>
                 <p className="mt-space-sm font-body-sm text-body-sm text-on-surface-variant">
@@ -388,7 +371,7 @@ export function ReportsView() {
                                 isDominant ? "font-medium text-primary" : "text-on-surface-variant"
                               }
                             >
-                              ({CEFR_SHORT_LABELS[lvl]})
+                              ({CEFR_SUB_LABELS[lvl]})
                             </span>
                             {isDominant && (
                               <span className="ml-1 rounded bg-primary px-1.5 py-0.5 font-label-tag text-[11px] text-on-primary">
@@ -440,7 +423,7 @@ export function ReportsView() {
                       <th className="rounded-l-lg px-space-md py-3">CẤP ĐỘ CEFR</th>
                       <th className="px-space-md py-3">SỐ LƯỢNG SINH VIÊN</th>
                       <th className="px-space-md py-3">TỈ LỆ CHIẾM</th>
-                      <th className="rounded-r-lg px-space-md py-3">GHI CHÚ HỌC THUẬT</th>
+                      <th className="rounded-r-lg px-space-md py-3">KHOẢNG θ THEO SRS 4.6</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-container">
@@ -498,7 +481,7 @@ export function ReportsView() {
                                 : "px-space-md py-3 text-on-surface-variant"
                             }
                           >
-                            {CEFR_DESCRIPTIONS[lvl]}
+                            {CEFR_THETA_RANGES[lvl]}
                           </td>
                         </tr>
                       );
@@ -557,7 +540,7 @@ export function ReportsView() {
                       const isMedium = item.errorRate >= 35 && item.errorRate < 60;
                       return (
                         <tr
-                          key={item.topicTag}
+                          key={`${item.topicTag}::${item.skill}`}
                           className="transition-colors hover:bg-surface-container-low"
                         >
                           <td className="px-space-md py-3.5 font-semibold text-on-surface">

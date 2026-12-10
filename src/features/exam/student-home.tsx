@@ -7,18 +7,10 @@ import { Button } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { getActiveSession, getHistory, getStudentExamRounds } from "@/lib/api/endpoints";
+import { CEFR_SUB_LABELS } from "@/lib/cefr";
 import { CEFR_COLORS } from "@/lib/ui/badge-colors";
 import { cn } from "@/lib/utils";
 import { vi } from "@/messages/vi";
-
-const CEFR_SUBTITLES: Record<string, string> = {
-  PRE_A1: "Beginner",
-  A1: "Elementary",
-  A2: "Pre-Intermediate",
-  B1: "Intermediate",
-  B2: "Upper-Intermediate",
-  C1_PLUS: "Advanced",
-};
 
 export function StudentHome({
   userFullName,
@@ -213,7 +205,10 @@ export function StudentHome({
                       <div className="flex flex-wrap items-center gap-2.5">
                         {isCompleted ? (
                           <span className="inline-flex h-6 items-center rounded-full bg-primary-fixed px-2.5 font-label-tag text-label-tag font-semibold text-primary-container">
-                            Đã thi {round.scoreCefr ? `• CEFR ${round.scoreCefr}` : ""}
+                            Đã thi{" "}
+                            {round.scoreCefr
+                              ? `• CEFR ${(vi.cefrLevel as Record<string, string>)[round.scoreCefr] ?? round.scoreCefr}`
+                              : ""}
                           </span>
                         ) : isExpiredSessionRound ? (
                           <span className="inline-flex h-6 items-center rounded-full bg-amber-100 px-2.5 font-label-tag text-label-tag font-semibold text-amber-800">
@@ -362,7 +357,7 @@ export function StudentHome({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-label-tag text-label-tag font-semibold text-teal">
-                      {CEFR_SUBTITLES[latestCompleted.cefrLevel] ?? latestCompleted.cefrLevel}
+                      {CEFR_SUB_LABELS[latestCompleted.cefrLevel] ?? latestCompleted.cefrLevel}
                     </span>
                     {latestCompleted.theta !== null && latestCompleted.theta !== undefined && (
                       <>

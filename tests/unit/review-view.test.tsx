@@ -58,6 +58,45 @@ describe("S06 - ReviewView Component", () => {
     expect(screen.getByTestId("explanation-general")).toHaveTextContent("have an impact on");
   });
 
+  it("hiển thị empty state ngữ cảnh khi bộ lọc không có câu nào (100% đúng + tab 'Chỉ câu sai')", async () => {
+    vi.spyOn(endpoints, "getReview").mockResolvedValue([
+      {
+        order: 1,
+        content: "All correct question",
+        options: { A: "optA", B: "optB", C: "optC", D: "optD" },
+        chosen: "C",
+        correct: "C",
+        isCorrect: true,
+        skill: "GRAMMAR",
+        explanation: null,
+      },
+    ]);
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ReviewView sessionId="sess-all-correct" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("review-list")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Chỉ câu sai \(0\)/i }));
+
+    expect(screen.getByTestId("review-empty-filter")).toHaveTextContent(
+      "Bạn không có câu sai nào trong bài thi này.",
+    );
+    expect(screen.queryByTestId("review-item-1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("review-list")).not.toBeInTheDocument();
+
+    // Tab Từ vựng khi không có câu từ vựng nào -> thông báo chung
+    fireEvent.click(screen.getByRole("button", { name: /Từ vựng \(0\)/i }));
+    expect(screen.getByTestId("review-empty-filter")).toHaveTextContent(
+      "Không có câu hỏi nào khớp bộ lọc này.",
+    );
+  });
+
   it("hiển thị thông báo khi tính năng xem lại bị khóa (REVIEW_DISABLED)", async () => {
     vi.spyOn(endpoints, "getReview").mockRejectedValue(
       new ApiError(403, "REVIEW_DISABLED", "Xem lại đáp án đang tạm đóng"),

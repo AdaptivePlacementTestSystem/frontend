@@ -153,4 +153,35 @@ describe("S02 - StudentHome Component", () => {
     expect(screen.queryByText(/Tiếp tục làm bài/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("session-expired-pending")).toBeDisabled();
   });
+
+  it("hiển thị nhãn CEFR thân thiện cho PRE_A1 thay vì mã thô", async () => {
+    vi.spyOn(endpoints, "getActiveSession").mockResolvedValue({
+      session: null,
+    });
+
+    vi.spyOn(endpoints, "getStudentExamRounds").mockResolvedValue([
+      {
+        id: "round-pre-a1",
+        title: "Kỳ thi xếp lớp đầu vào",
+        opensAt: new Date().toISOString(),
+        closesAt: new Date(Date.now() + 86400_000).toISOString(),
+        durationMinutes: 45,
+        status: "OPEN",
+        effectiveStatus: "OPEN",
+        sessionStatus: "COMPLETED",
+        sessionId: "sess-pre-a1",
+        scoreCefr: "PRE_A1",
+      },
+    ]);
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StudentHome />
+      </QueryClientProvider>,
+    );
+
+    const card = await screen.findByTestId("round-card-1");
+    expect(card).toHaveTextContent("Đã thi • CEFR Pre-A1");
+    expect(card).not.toHaveTextContent("PRE_A1");
+  });
 });

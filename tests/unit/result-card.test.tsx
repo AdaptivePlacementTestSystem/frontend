@@ -114,6 +114,27 @@ describe("S05 - ResultCard Component", () => {
     );
   });
 
+  it("hiển thị 'Chưa có' cho dữ liệu thiếu, không bịa 0.35/B1/Cao/SE_REACHED", () => {
+    const emptyResult: SessionResult = {
+      ...mockResult,
+      cefrLevel: null,
+      cefrConfidence: null,
+      ability: { theta: null, standardError: null, ci95: null },
+      meta: { ...mockResult.meta, stoppingReason: null },
+    };
+
+    render(<ResultCard result={emptyResult} />);
+    expect(screen.getByTestId("cefr-level")).toHaveTextContent("Chưa có");
+    expect(screen.getByTestId("cefr-badge")).toHaveTextContent("Độ tin cậy: Chưa có");
+    expect(screen.getByTestId("se-value")).toHaveTextContent("Chưa có");
+    expect(screen.getByTestId("ci-value")).toHaveTextContent("Chưa có");
+    expect(screen.getByTestId("theta-value")).toHaveTextContent("Chưa có");
+    expect(screen.getByTestId("stopping-reason")).toHaveTextContent("Chưa có");
+    expect(screen.queryByTestId("cefr-position-marker")).not.toBeInTheDocument();
+    expect(screen.queryByText("B1 - Intermediate")).not.toBeInTheDocument();
+    expect(screen.queryByText(/± 0\.35/)).not.toBeInTheDocument();
+  });
+
   it("hiển thị ngưỡng SE < 0.45 trên badge và không hiển thị SE < 0.35 (Issue #24)", () => {
     render(<ResultCard result={mockResult} />);
     expect(screen.getByText(/Đạt SE < 0\.45 \(Hiện tại\)/)).toBeInTheDocument();
@@ -136,6 +157,19 @@ describe("S05 - ResultCard Component", () => {
     expect(
       screen.getByText(/Kết thúc sớm do năng lực ngoài vùng đo \(Hiện tại\)/),
     ).toBeInTheDocument();
+  });
+
+  it("ánh xạ stoppingReason legacy 'BOUNDARY' sang nhãn ITEM_BANK_BOUNDARY, không lộ mã thô", () => {
+    const legacyBoundaryResult = {
+      ...mockResult,
+      meta: { ...mockResult.meta, stoppingReason: "BOUNDARY" },
+    } as unknown as SessionResult;
+
+    render(<ResultCard result={legacyBoundaryResult} />);
+    expect(screen.getByTestId("stopping-reason")).toHaveTextContent(
+      "Năng lực nằm ở rìa thang đo của ngân hàng câu hỏi",
+    );
+    expect(screen.getByTestId("stopping-reason")).not.toHaveTextContent("BOUNDARY");
   });
 
   it("nút 'Xem giải thích chi tiết đáp án' là link điều hướng sang /student/results/[sessionId]/review (Issue #25)", () => {

@@ -39,7 +39,7 @@ export function DiffViewer({ original, current }: DiffViewerProps) {
         <Card className="border-red-200 bg-red-50/20">
           <CardHeader className="pb-3 border-b border-red-100">
             <CardTitle className="text-sm font-semibold flex items-center justify-between text-red-900">
-              <span>Bản gốc (Import / AI)</span>
+              <span>Nội dung trước khi chỉnh sửa</span>
               <Badge variant="outline" className="text-red-700 border-red-300 bg-red-50">
                 Gốc
               </Badge>
