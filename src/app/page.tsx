@@ -4,5 +4,7 @@ import { getSessionUser } from "@/lib/auth/session";
 
 export default async function RootRedirectPage() {
   const user = await getSessionUser();
-  redirect(user ? homeFor(user.role) : "/login");
+  if (!user) redirect("/login");
+  if (user.mustChangePassword) redirect("/change-password?first=1");
+  redirect(homeFor(user.role));
 }

@@ -17,6 +17,10 @@ import { cn } from "@/lib/utils";
 import { vi } from "@/messages/vi";
 import { formatClock, useCountdown } from "./use-countdown";
 
+const MIN_COMPLETED_ITEMS = 8;
+const ABANDONED_TIMEOUT_MESSAGE =
+  "Bài thi đã hết giờ khi chưa đủ 8 câu nên được ghi nhận là bỏ dở và chưa tính kết quả.";
+
 function renderQuestionContent(text: string): ReactNode {
   const parts = text.split(/(_{3,})/g);
   if (parts.length === 1) return text;
@@ -39,7 +43,7 @@ interface QuestionProps {
   item: ExamItem;
   session: SessionMeta;
   receivedAt: number;
-  onExpired: () => void;
+  onExpired: (itemCount: number) => void;
 }
 
 function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionProps) {
@@ -71,9 +75,9 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
   useEffect(() => {
     if (expired && !fired.current) {
       fired.current = true;
-      onExpired();
+      onExpired(session.itemCount);
     }
-  }, [expired, onExpired]);
+  }, [expired, onExpired, session.itemCount]);
 
   const submit = useMutation({
     mutationFn: (v: { itemId: string; response: OptionKey }) =>
@@ -84,6 +88,11 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
     onSuccess: async (res) => {
       setNetworkError(false);
       if (res.shouldStop) {
+        if (res.sessionStatus === "ABANDONED") {
+          toast.warning(ABANDONED_TIMEOUT_MESSAGE, { id: "exam-abandoned" });
+          router.replace("/student/dashboard");
+          return;
+        }
         router.replace(`/student/results/${sessionId}`);
         return;
       }
@@ -95,8 +104,13 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
         toast.warning(errorMessage(e));
         await qc.invalidateQueries({ queryKey: ["next-item", sessionId] });
       } else if (e instanceof ApiError && e.code === "SESSION_EXPIRED") {
-        toast.info("Thời gian làm bài đã kết thúc.");
-        router.replace(`/student/results/${sessionId}`);
+        if (session.itemCount < MIN_COMPLETED_ITEMS) {
+          toast.warning(ABANDONED_TIMEOUT_MESSAGE, { id: "exam-abandoned" });
+          router.replace("/student/dashboard");
+        } else {
+          toast.info("Thời gian làm bài đã kết thúc.");
+          router.replace(`/student/results/${sessionId}`);
+        }
       } else {
         setNetworkError(true);
         notifyError(e); // lỗi mạng: giữ nguyên lựa chọn để thử nộp lại
@@ -379,17 +393,36 @@ export function ExamRunner({ sessionId }: { sessionId: string }) {
   });
   const { refetch } = next;
 
-  const onExpired = useCallback(() => {
-    toast.info("Đã hết thời gian làm bài.");
-    router.replace(`/student/results/${sessionId}`);
-  }, [sessionId, router]);
+  const onExpired = useCallback(
+    (itemCount: number) => {
+      if (itemCount < MIN_COMPLETED_ITEMS) {
+        toast.warning(ABANDONED_TIMEOUT_MESSAGE, { id: "exam-abandoned" });
+        router.replace("/student/dashboard");
+      } else {
+        toast.info("Đã hết thời gian làm bài.");
+        router.replace(`/student/results/${sessionId}`);
+      }
+    },
+    [sessionId, router],
+  );
 
-  const finishedId = next.data?.kind === "finished" ? next.data.sessionId : null;
+  const finished = next.data?.kind === "finished" ? next.data : null;
+  const finishedHandledRef = useRef<string | null>(null);
   useEffect(() => {
-    if (finishedId) {
-      router.replace(`/student/results/${finishedId}`);
+    if (!finished) {
+      finishedHandledRef.current = null;
+      return;
     }
-  }, [finishedId, router]);
+    const key = `${finished.sessionId}:${finished.sessionStatus ?? ""}`;
+    if (finishedHandledRef.current === key) return;
+    finishedHandledRef.current = key;
+    if (finished.sessionStatus === "ABANDONED") {
+      toast.warning(ABANDONED_TIMEOUT_MESSAGE, { id: "exam-abandoned" });
+      router.replace("/student/dashboard");
+    } else {
+      router.replace(`/student/results/${finished.sessionId}`);
+    }
+  }, [finished, router]);
 
   const goHome =
     next.isError &&
@@ -415,12 +448,17 @@ export function ExamRunner({ sessionId }: { sessionId: string }) {
 
   const current = next.data;
   if (current.kind === "finished") {
+    const isAbandoned = current.sessionStatus === "ABANDONED";
     return (
       <div className="space-y-3 py-12 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-fixed text-primary">
-          <MaterialIcon name="check_circle" size={24} />
+          <MaterialIcon name={isAbandoned ? "schedule" : "check_circle"} size={24} />
         </div>
-        <p className="text-base font-semibold text-on-surface">Đang tổng hợp kết quả bài thi...</p>
+        <p className="text-base font-semibold text-on-surface">
+          {isAbandoned
+            ? "Bài thi đã kết thúc do hết giờ khi chưa đủ 8 câu. Đang chuyển về trang chủ..."
+            : "Đang tổng hợp kết quả bài thi..."}
+        </p>
       </div>
     );
   }

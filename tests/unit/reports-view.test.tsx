@@ -130,6 +130,27 @@ describe("ReportsView với dữ liệu backend thật", () => {
     fireEvent.click(chartBtn);
   });
 
+  it("ghi chú dùng đúng khoảng θ theo SRS 4.6, không còn lộ trình/học bổng bịa", async () => {
+    renderView();
+
+    await screen.findByTestId("report-total");
+    fireEvent.click(screen.getByTestId("view-table"));
+
+    const table = screen.getByTestId("cefr-distribution");
+    expect(table).toHaveTextContent("KHOẢNG θ THEO SRS 4.6");
+    expect(table).toHaveTextContent("θ < -2,0 (vùng biên)");
+    expect(table).toHaveTextContent("-2,0 ≤ θ < -1,0");
+    expect(table).toHaveTextContent("-1,0 ≤ θ < 0,0");
+    expect(table).toHaveTextContent("0,0 ≤ θ < 1,0");
+    expect(table).toHaveTextContent("1,0 ≤ θ < 2,0");
+    expect(table).toHaveTextContent("θ ≥ 2,0 (vùng biên)");
+
+    expect(screen.queryByText(/General English 1|General English 2/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Miễn thi 2 học phần cơ sở/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/chuẩn bị xét học bổng/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/GHI CHÚ HỌC THUẬT/)).not.toBeInTheDocument();
+  });
+
   it("bộ lọc kỳ thi (filter-round) gửi examRoundId đến API", async () => {
     renderView();
 
@@ -182,5 +203,42 @@ describe("ReportsView với dữ liệu backend thật", () => {
     expect(table).toHaveTextContent("Từ vựng chủ đề môi trường (Sustainable Vocab)");
     expect(table).toHaveTextContent("Từ vựng");
     expect(table).not.toHaveTextContent("Ngữ pháp");
+  });
+
+  it("cùng một topicTag xuất hiện ở cả Từ vựng và Ngữ pháp: không cảnh báo trùng key", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    api.getClassErrorPatterns.mockResolvedValue([
+      {
+        topicTag: "relative_clauses",
+        skill: "GRAMMAR",
+        incorrectCount: 15,
+        totalCount: 20,
+        studentCount: 12,
+        errorRate: 75,
+      },
+      {
+        topicTag: "relative_clauses",
+        skill: "VOCABULARY",
+        incorrectCount: 8,
+        totalCount: 16,
+        studentCount: 6,
+        errorRate: 50,
+      },
+    ]);
+
+    renderView();
+
+    const table = await screen.findByTestId("error-patterns");
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(table).toHaveTextContent("Ngữ pháp");
+    expect(table).toHaveTextContent("Từ vựng");
+
+    const duplicateKeyWarning = consoleError.mock.calls.find((call) =>
+      String(call[0]).includes("Encountered two children with the same key"),
+    );
+    expect(duplicateKeyWarning).toBeUndefined();
+
+    consoleError.mockRestore();
   });
 });

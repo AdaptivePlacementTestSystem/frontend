@@ -33,7 +33,8 @@ export default function ConfirmTasksPage() {
             {vi.tasks.title}
           </h1>
           <p className="font-body-default text-body-default text-on-surface-variant">
-            Kiểm tra đối chiếu C-DIFF và xác nhận độc lập các câu hỏi đã qua vòng duyệt đầu tiên.
+            Đối chiếu nội dung trước và sau khi chỉnh sửa, rồi xác nhận độc lập các câu hỏi đã qua
+            vòng duyệt đầu tiên.
           </p>
         </div>
 
@@ -108,7 +109,7 @@ export default function ConfirmTasksPage() {
                   <DueBadge dueAt={batch.dueAt} />
                 </div>
 
-                {/* C-PROGRESS Block */}
+                {/* Progress block */}
                 <div
                   className="flex flex-col gap-space-sm rounded-xl bg-surface-container-low p-space-md"
                   data-testid="batch-progress"

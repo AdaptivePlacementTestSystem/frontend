@@ -96,6 +96,104 @@ describe("S03 - ExamIntro Component", () => {
     });
   });
 
+  it("vô hiệu hóa nút bắt đầu khi kỳ thi chưa mở hoặc đã đóng", async () => {
+    vi.spyOn(endpoints, "getExamRoundDetail").mockResolvedValue({
+      id: "round-cat-01",
+      title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+      opensAt: "2026-11-11T08:00:00Z",
+      closesAt: "2026-11-11T12:00:00Z",
+      durationMinutes: 45,
+      status: "SCHEDULED",
+      effectiveStatus: "SCHEDULED",
+    });
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-start")).toBeDisabled();
+    });
+    expect(screen.getByTestId("start-blocked-reason")).toHaveTextContent("Kỳ thi chưa mở");
+    unmount();
+
+    vi.spyOn(endpoints, "getExamRoundDetail").mockResolvedValue({
+      id: "round-cat-01",
+      title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+      opensAt: "2026-11-11T08:00:00Z",
+      closesAt: "2026-11-11T12:00:00Z",
+      durationMinutes: 45,
+      status: "CLOSED",
+      effectiveStatus: "CLOSED",
+    });
+
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-start")).toBeDisabled();
+    });
+    expect(screen.getByTestId("start-blocked-reason")).toHaveTextContent("Kỳ thi đã đóng");
+  });
+
+  it("vô hiệu hóa nút bắt đầu khi đang có phiên dở hoặc kỳ thi đã hoàn thành", async () => {
+    vi.spyOn(endpoints, "getExamRoundDetail").mockResolvedValue({
+      id: "round-cat-01",
+      title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+      opensAt: "2026-11-11T08:00:00Z",
+      closesAt: "2026-11-11T12:00:00Z",
+      durationMinutes: 45,
+      status: "OPEN",
+      effectiveStatus: "OPEN",
+      sessionStatus: "IN_PROGRESS",
+    });
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-start")).toBeDisabled();
+    });
+    expect(screen.getByTestId("start-blocked-reason")).toHaveTextContent("bài thi dở dang");
+    unmount();
+
+    vi.spyOn(endpoints, "getExamRoundDetail").mockResolvedValue({
+      id: "round-cat-01",
+      title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+      opensAt: "2026-11-11T08:00:00Z",
+      closesAt: "2026-11-11T12:00:00Z",
+      durationMinutes: 45,
+      status: "OPEN",
+      effectiveStatus: "OPEN",
+      sessionStatus: "COMPLETED",
+    });
+
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-start")).toBeDisabled();
+    });
+    expect(screen.getByTestId("start-blocked-reason")).toHaveTextContent(
+      "đã hoàn thành bài thi của kỳ này",
+    );
+  });
+
   it("chặn hiển thị nút disable 'Hủy bài cũ và bắt đầu lại' (O4) khi đang có phiên dở", async () => {
     vi.spyOn(endpoints, "startSession").mockRejectedValue(
       new (await import("@/lib/api/errors")).ApiError(409, "SESSION_IN_PROGRESS", "In progress", {

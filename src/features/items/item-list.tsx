@@ -13,6 +13,7 @@ import { listItems } from "@/lib/api/endpoints";
 import type { CefrTarget, ItemFilters, ItemRow } from "@/lib/api/types";
 import { CEFR_COLORS, ITEM_STATUS_COLORS } from "@/lib/ui/badge-colors";
 import {
+  CEFR_LEVELS,
   ITEM_BATCH_SOURCES,
   ITEM_STATUSES,
   SKILLS,
@@ -23,7 +24,9 @@ import {
 import { vi } from "@/messages/vi";
 
 const PAGE_SIZE = 10;
-const CEFR_TARGETS: CefrTarget[] = ["A1", "A2", "B1", "B2"];
+const CEFR_TARGETS: readonly CefrTarget[] = CEFR_LEVELS;
+/** `AI_REJECTED` chỉ Admin thấy (SRS 9b.16, 15.3) — không đưa vào bộ lọc của Giảng viên. */
+const TEACHER_STATUSES: readonly ItemStatus[] = ITEM_STATUSES.filter((s) => s !== "AI_REJECTED");
 
 export function ItemList() {
   const [filters, setFilters] = useState<ItemFilters>({ page: 1, limit: PAGE_SIZE });
@@ -117,7 +120,7 @@ export function ItemList() {
             <option value="">{vi.items.all}</option>
             {CEFR_TARGETS.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {vi.cefrLevel[c]}
               </option>
             ))}
           </NativeSelect>
@@ -138,7 +141,7 @@ export function ItemList() {
             }
           >
             <option value="">{vi.items.all}</option>
-            {ITEM_STATUSES.map((s) => (
+            {TEACHER_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {vi.itemStatus[s]}
               </option>
@@ -225,7 +228,7 @@ export function ItemList() {
                           className="inline-flex min-w-[44px] items-center justify-center rounded-full px-2.5 py-0.5 font-label-tag text-label-tag font-bold"
                           style={{ backgroundColor: cefrSwatch.bg, color: cefrSwatch.fg }}
                         >
-                          {it.cefrTarget}
+                          {vi.cefrLevel[it.cefrTarget]}
                         </span>
                       </td>
                       <td className="px-space-sm py-3 whitespace-nowrap">

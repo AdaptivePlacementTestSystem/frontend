@@ -11,10 +11,14 @@ import type {
 } from "./types";
 import { OPTION_KEYS } from "./types";
 import {
+  CEFR_CONFIDENCES,
+  CEFR_LEVELS,
+  SESSION_STATUSES,
   SKILLS,
   STOPPING_REASONS,
   type CefrConfidenceValue as CefrConfidence,
   type CefrLevelValue as CefrLevel,
+  type SessionStatusValue as SessionStatus,
   type SkillValue as Skill,
   type StoppingReasonValue as StoppingReason,
 } from "@apt/shared-types";
@@ -73,7 +77,12 @@ export function normalizeNextItem(raw: unknown): NextItemResult {
       ? (raw.reason as StoppingReason)
       : "SE_THRESHOLD";
     if (typeof raw.sessionId !== "string") throw new ApiError(0, "UNKNOWN", "Thiếu mã phiên.");
-    return { kind: "finished", reason, sessionId: raw.sessionId };
+    const sessionStatus = SESSION_STATUSES.includes(raw.sessionStatus as SessionStatus)
+      ? (raw.sessionStatus as SessionStatus)
+      : undefined;
+    return sessionStatus
+      ? { kind: "finished", reason, sessionId: raw.sessionId, sessionStatus }
+      : { kind: "finished", reason, sessionId: raw.sessionId };
   }
   if (isRec(raw) && raw.kind === "item") {
     return { kind: "item", session: toSessionMeta(raw.session), item: toExamItem(raw.item) };
@@ -159,13 +168,20 @@ export function normalizeSessionResult(raw: unknown): SessionResult {
         ? raw.durationSeconds
         : 0;
 
-  const stoppingReason =
-    (metaRaw.stoppingReason as StoppingReason) ??
-    (raw.stoppingReason as StoppingReason) ??
-    "SE_REACHED";
+  // Không bịa giá trị thiếu: chỉ chấp nhận mã hợp lệ, ngược lại để `null` cho UI hiển thị "Chưa có".
+  const rawStoppingReason = metaRaw.stoppingReason ?? raw.stoppingReason;
+  const stoppingReason = STOPPING_REASONS.includes(rawStoppingReason as StoppingReason)
+    ? (rawStoppingReason as StoppingReason)
+    : null;
 
-  const cefrConfidence =
-    (raw.cefrConfidence as CefrConfidence) ?? (raw.confidenceLevel as CefrConfidence) ?? "HIGH";
+  const rawCefrConfidence = raw.cefrConfidence ?? raw.confidenceLevel;
+  const cefrConfidence = CEFR_CONFIDENCES.includes(rawCefrConfidence as CefrConfidence)
+    ? (rawCefrConfidence as CefrConfidence)
+    : null;
+
+  const cefrLevel = CEFR_LEVELS.includes(raw.cefrLevel as CefrLevel)
+    ? (raw.cefrLevel as CefrLevel)
+    : null;
 
   const rawSkillProfiles = Array.isArray(raw.skillProfiles) ? (raw.skillProfiles as Rec[]) : [];
   const skillProfiles = rawSkillProfiles.map((s) => ({
@@ -221,7 +237,7 @@ export function normalizeSessionResult(raw: unknown): SessionResult {
   return {
     sessionId: String(raw.sessionId ?? raw.id ?? ""),
     completedAt: String(raw.completedAt ?? new Date().toISOString()),
-    cefrLevel: (raw.cefrLevel as CefrLevel) ?? "B1",
+    cefrLevel,
     cefrConfidence,
     boundaryEffect: Boolean(raw.boundaryEffect),
     ability: {

@@ -116,22 +116,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/explanations/items/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AiExplainerController_getExplanation"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/item-batches/{id}/reassign-confirmer": {
         parameters: {
             query?: never;
@@ -1428,13 +1412,6 @@ export interface components {
             /** @enum {string} */
             role: "ADMIN" | "TEACHER";
         };
-        ItemExplanationResponseDto: {
-            id: string;
-            itemId: string;
-            content: string;
-            /** Format: date-time */
-            generatedAt: string;
-        };
         LoginDto: {
             /** Format: email */
             email: string;
@@ -1633,6 +1610,16 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        EduZSkillProfileDto: {
+            score_percent: number;
+            /**
+             * @description Luôn null: Rasch 1PL chỉ có một θ chung, không suy ra CEFR theo kỹ năng (Q-05b).
+             * @example null
+             */
+            cefr_estimate: string | null;
+            items_administered: number;
+            correct_count: number;
+        };
         ProfileStudentInfoDto: {
             id: string;
             studentCode: string;
@@ -1682,27 +1669,45 @@ export interface components {
             latest: components["schemas"]["LatestProfileDto"] | null;
             history: components["schemas"]["StudentHistoryResponseDto"][];
         };
-        EduZOverallDto: {
+        EduZAbilityEstimateDto: {
             theta: number;
             standard_error: number;
             confidence_interval_95: number[];
-            cefr_level: string;
-            cefr_confidence: string;
-            boundary_effect: boolean;
+        };
+        EduZErrorPatternDto: {
+            topic_tag: string;
+            skill: string;
+            items_attempted: number;
+            correct_count: number;
+            accuracy_rate: number;
+            severity: string;
+        };
+        EduZTestMetadataDto: {
+            items_administered: number;
+            test_duration_seconds: number;
+            algorithm: string;
+            theta_init: number;
+            quadrature_points: number;
+            prior: string;
+            item_bank_version: string;
+            stopping_reason: string;
         };
         EduZProfileResponseDto: {
-            schema_version: string;
+            $schema: string;
             student_id: string;
             test_session_id: string;
             /** Format: date-time */
             completed_at: string;
-            overall: components["schemas"]["EduZOverallDto"];
-            skills: unknown[];
-            error_patterns: unknown[];
-            ai_recommendations: string[];
-            metadata: {
-                [key: string]: unknown;
+            ability_estimate: components["schemas"]["EduZAbilityEstimateDto"];
+            cefr_level: string;
+            cefr_confidence: string;
+            boundary_effect: boolean;
+            skill_profiles: {
+                [key: string]: components["schemas"]["EduZSkillProfileDto"];
             };
+            error_patterns: components["schemas"]["EduZErrorPatternDto"][];
+            ai_recommendations: string[];
+            test_metadata: components["schemas"]["EduZTestMetadataDto"];
         };
         OpenRoundSummaryDto: {
             id: string;
@@ -1907,6 +1912,8 @@ export interface components {
             kind: "finished";
             reason: string;
             sessionId: string;
+            /** @enum {string} */
+            sessionStatus?: "IN_PROGRESS" | "COMPLETED" | "ABANDONED";
         };
         ActiveSessionDto: {
             activeSessionId: string;
@@ -1940,6 +1947,8 @@ export interface components {
             accepted: true;
             shouldStop: boolean;
             stoppingReason?: string;
+            /** @enum {string} */
+            sessionStatus?: "IN_PROGRESS" | "COMPLETED" | "ABANDONED";
         };
         ResumeSessionResponseDto: {
             examRoundId?: string;
@@ -2625,72 +2634,6 @@ export interface operations {
                             count: number;
                         }[];
                     };
-                };
-            };
-            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HttpErrorResponse"];
-                };
-            };
-            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HttpErrorResponse"];
-                };
-            };
-            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HttpErrorResponse"];
-                };
-            };
-            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HttpErrorResponse"];
-                };
-            };
-            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HttpErrorResponse"];
-                };
-            };
-        };
-    };
-    AiExplainerController_getExplanation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ItemExplanationResponseDto"];
                 };
             };
             /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
@@ -6179,8 +6122,8 @@ export interface operations {
     ReportingController_exportCsv: {
         parameters: {
             query?: {
-                type?: "profiles" | "distribution";
                 examRoundId?: string;
+                type?: "profiles" | "distribution";
             };
             header?: never;
             path?: never;
