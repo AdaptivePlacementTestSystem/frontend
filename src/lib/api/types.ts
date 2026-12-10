@@ -17,8 +17,8 @@ export type OptionKey = "A" | "B" | "C" | "D";
 export const OPTION_KEYS: readonly OptionKey[] = ["A", "B", "C", "D"] as const;
 export type Options = Record<OptionKey, string>;
 export type Severity = "LOW" | "MEDIUM" | "HIGH";
-/** Mức CEFR mà câu hỏi nhắm tới (ngân hàng đề chỉ có 4 mức). */
-export type CefrTarget = "A1" | "A2" | "B1" | "B2";
+/** Mức CEFR mục tiêu của câu hỏi — đủ 6 mức theo khung CEFR (SRS 4.6). */
+export type CefrTarget = CefrLevel;
 
 export interface CurrentUser {
   id: string;

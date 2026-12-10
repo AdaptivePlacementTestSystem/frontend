@@ -130,6 +130,27 @@ describe("ReportsView với dữ liệu backend thật", () => {
     fireEvent.click(chartBtn);
   });
 
+  it("ghi chú dùng đúng khoảng θ theo SRS 4.6, không còn lộ trình/học bổng bịa", async () => {
+    renderView();
+
+    await screen.findByTestId("report-total");
+    fireEvent.click(screen.getByTestId("view-table"));
+
+    const table = screen.getByTestId("cefr-distribution");
+    expect(table).toHaveTextContent("KHOẢNG θ THEO SRS 4.6");
+    expect(table).toHaveTextContent("θ < -2,0 (vùng biên)");
+    expect(table).toHaveTextContent("-2,0 ≤ θ < -1,0");
+    expect(table).toHaveTextContent("-1,0 ≤ θ < 0,0");
+    expect(table).toHaveTextContent("0,0 ≤ θ < 1,0");
+    expect(table).toHaveTextContent("1,0 ≤ θ < 2,0");
+    expect(table).toHaveTextContent("θ ≥ 2,0 (vùng biên)");
+
+    expect(screen.queryByText(/General English 1|General English 2/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Miễn thi 2 học phần cơ sở/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/chuẩn bị xét học bổng/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/GHI CHÚ HỌC THUẬT/)).not.toBeInTheDocument();
+  });
+
   it("bộ lọc kỳ thi (filter-round) gửi examRoundId đến API", async () => {
     renderView();
 

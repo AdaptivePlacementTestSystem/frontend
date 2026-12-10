@@ -553,7 +553,7 @@ export const vi = {
     noProfile: "Sinh viên chưa có hồ sơ năng lực.",
     backToLookup: "Quay lại tra cứu",
     evaluationHistory: "Lịch sử đánh giá",
-    learningPathway: "Lộ trình học tập kiến nghị",
+    latestLevel: "Trình độ CEFR gần nhất",
     coreSkills: "Đánh giá kỹ năng thành phần (BR-30)",
     errorPatterns: "Mô hình sai sót & Điểm cần cải thiện",
     catHistory: "Lịch sử các lần khảo thí CAT",

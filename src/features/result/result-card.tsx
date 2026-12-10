@@ -3,6 +3,7 @@ import type { CefrLevelValue as CefrLevel } from "@apt/shared-types";
 import { Button } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import type { ErrorPattern, SessionResult } from "@/lib/api/types";
+import { formatCefrLabel } from "@/lib/cefr";
 import { CEFR_COLORS } from "@/lib/ui/badge-colors";
 import { formatErrorSkill, formatTopicLabel } from "@/lib/ui/topic-labels";
 import { cn } from "@/lib/utils";
@@ -10,31 +11,15 @@ import { vi } from "@/messages/vi";
 
 const CEFR_LEVELS: readonly CefrLevel[] = ["PRE_A1", "A1", "A2", "B1", "B2", "C1_PLUS"] as const;
 
-const CEFR_DESCRIPTIONS: Record<CefrLevel, { title: string; desc: string }> = {
-  PRE_A1: {
-    title: "Pre-A1 - Beginner",
-    desc: "Trình độ vỡ lòng. Có khả năng nhận biết và sử dụng một số từ ngữ cơ bản trong tình huống rất quen thuộc.",
-  },
-  A1: {
-    title: "A1 - Elementary",
-    desc: "Trình độ sơ cấp. Có khả năng hiểu và sử dụng các cấu trúc quen thuộc hàng ngày và các từ ngữ rất cơ bản.",
-  },
-  A2: {
-    title: "A2 - Pre-Intermediate",
-    desc: "Trình độ tiền trung cấp. Có khả năng hiểu các câu và cấu trúc thông dụng liên quan đến các lĩnh vực cơ bản.",
-  },
-  B1: {
-    title: "B1 - Intermediate",
-    desc: "Trình độ trung cấp độc lập. Có khả năng giao tiếp tự tin trong các ngữ cảnh quen thuộc và xử lý cấu trúc câu phức vừa phải.",
-  },
-  B2: {
-    title: "B2 - Upper-Intermediate",
-    desc: "Trình độ trung cao cấp. Có khả năng giao tiếp lưu loát, tự nhiên và hiểu các nội dung chuyên ngành phức tạp.",
-  },
-  C1_PLUS: {
-    title: "C1+ - Advanced / Proficient",
-    desc: "Trình độ cao cấp và thành thạo. Có khả năng sử dụng ngôn ngữ linh hoạt, chuẩn xác trong các tình huống học thuật và nghề nghiệp.",
-  },
+const CEFR_DESCRIPTIONS: Record<CefrLevel, string> = {
+  PRE_A1:
+    "Trình độ vỡ lòng. Có khả năng nhận biết và sử dụng một số từ ngữ cơ bản trong tình huống rất quen thuộc.",
+  A1: "Trình độ sơ cấp. Có khả năng hiểu và sử dụng các cấu trúc quen thuộc hàng ngày và các từ ngữ rất cơ bản.",
+  A2: "Trình độ tiền trung cấp. Có khả năng hiểu các câu và cấu trúc thông dụng liên quan đến các lĩnh vực cơ bản.",
+  B1: "Trình độ trung cấp độc lập. Có khả năng giao tiếp tự tin trong các ngữ cảnh quen thuộc và xử lý cấu trúc câu phức vừa phải.",
+  B2: "Trình độ trung cao cấp. Có khả năng giao tiếp lưu loát, tự nhiên và hiểu các nội dung chuyên ngành phức tạp.",
+  C1_PLUS:
+    "Trình độ cao cấp và thành thạo. Có khả năng sử dụng ngôn ngữ linh hoạt, chuẩn xác trong các tình huống học thuật và nghề nghiệp.",
 };
 
 export function ResultCard({
@@ -99,6 +84,7 @@ export function ResultCard({
   const cefrKey: CefrLevel | null =
     result.cefrLevel && result.cefrLevel in CEFR_DESCRIPTIONS ? result.cefrLevel : null;
   const cefrInfo = cefrKey ? CEFR_DESCRIPTIONS[cefrKey] : null;
+  const cefrTitle = cefrKey ? formatCefrLabel(cefrKey) : "Chưa có";
   const cefrSwatch = cefrKey ? CEFR_COLORS[cefrKey] : null;
   const cefrConfidenceMap = vi.cefrConfidence as Record<string, string>;
   const rawConfidence = result.cefrConfidence ?? rawRes.confidenceLevel ?? null;
@@ -257,10 +243,10 @@ export function ResultCard({
             </span>
           </div>
           <h1 className="mt-space-md font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
-            CEFR: {cefrInfo ? cefrInfo.title : "Chưa có"}
+            CEFR: {cefrTitle}
           </h1>
           <p className="mt-space-xs max-w-lg font-body-default text-body-default text-on-surface-variant">
-            {cefrInfo ? cefrInfo.desc : "Chưa có đủ dữ liệu để xác định mức CEFR cho bài thi này."}
+            {cefrInfo ?? "Chưa có đủ dữ liệu để xác định mức CEFR cho bài thi này."}
           </p>
         </div>
 

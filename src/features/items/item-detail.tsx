@@ -63,7 +63,7 @@ export function ItemDetailView({ id }: { id: string }) {
             ))}
           </ul>
           <p className="text-muted-foreground">
-            {vi.skill[it.skill]} · {it.cefrTarget} · b = {it.irtB.toFixed(1)}
+            {vi.skill[it.skill]} · {vi.cefrLevel[it.cefrTarget]} · b = {it.irtB.toFixed(1)}
             {it.topicTag ? ` · ${formatTopicLabel(it.topicTag)}` : ""}
           </p>
           {exp ? (

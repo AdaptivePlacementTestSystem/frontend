@@ -98,12 +98,19 @@ describe("S14 - StudentProfileView Component", () => {
     expect(screen.getByTestId("back-to-lookup")).toBeInTheDocument();
     expect(screen.getByTestId("history-table")).toBeInTheDocument();
     expect(screen.getByText("2 lần kiểm tra CAT")).toBeInTheDocument();
-    expect(screen.getByText("Intermediate English B1")).toBeInTheDocument();
+    // Chỉ hiển thị dữ liệu thật của hồ sơ mới nhất: CEFR + θ, không bịa lộ trình khóa học
+    expect(screen.getByTestId("latest-cefr-metric")).toHaveTextContent("B1");
+    expect(screen.getByTestId("latest-cefr-metric")).toHaveTextContent("θ +0.42");
+    expect(screen.getByTestId("send-advice")).toBeEnabled();
+    expect(screen.queryByText(/General English|English Academic|Pre-Intermediate English/i)).toBe(
+      null,
+    );
+    expect(screen.queryByText(/Miễn thi|học bổng|Lộ trình học tập/i)).toBe(null);
     expect(screen.queryByText(/K2026-CNTT/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Công nghệ thông tin/i)).not.toBeInTheDocument();
   });
 
-  it("sinh viên chưa có bài thi nào (latest = null): hiển thị thông báo chưa có hồ sơ", async () => {
+  it("sinh viên chưa có bài thi nào (latest = null, history rỗng): hiển thị thông báo chưa có hồ sơ", async () => {
     api.getStudentProfile.mockResolvedValue({
       student: mockProfile.student,
       latest: null,
@@ -114,6 +121,62 @@ describe("S14 - StudentProfileView Component", () => {
 
     expect(await screen.findByTestId("no-profile-alert")).toBeVisible();
     expect(screen.getByText("Sinh viên chưa có hồ sơ năng lực.")).toBeInTheDocument();
+    expect(screen.getByText("Chưa có lịch sử làm bài thi nào.")).toBeInTheDocument();
+  });
+
+  it("latest = null nhưng có lịch sử (IN_PROGRESS/ABANDONED): vẫn hiển thị bảng lịch sử thi", async () => {
+    api.getStudentProfile.mockResolvedValue({
+      student: mockProfile.student,
+      latest: null,
+      history: [
+        {
+          sessionId: "sess-in-progress",
+          completedAt: null,
+          cefrLevel: null,
+          theta: null,
+          standardError: null,
+          itemsAdministered: 5,
+          status: "IN_PROGRESS",
+          examRoundTitle: "Kỳ thi Xếp lớp K2026",
+        },
+        {
+          sessionId: "sess-abandoned",
+          completedAt: "2026-05-15T09:00:00.000Z",
+          cefrLevel: null,
+          theta: null,
+          standardError: null,
+          itemsAdministered: 8,
+          status: "ABANDONED",
+          examRoundTitle: "Khảo sát đầu vào",
+        },
+      ],
+    });
+
+    renderView();
+
+    expect(await screen.findByTestId("no-profile-alert")).toBeVisible();
+    const table = screen.getByTestId("history-table");
+    expect(table).toBeInTheDocument();
+    expect(table).toHaveTextContent("Kỳ thi Xếp lớp K2026");
+    expect(table).toHaveTextContent("Khảo sát đầu vào");
+    expect(screen.getByText("Đang làm bài")).toBeInTheDocument();
+    expect(screen.getByText("Đã bỏ dở")).toBeInTheDocument();
+  });
+
+  it("sinh viên chưa có email: nút 'Gửi tư vấn học thuật' bị vô hiệu hóa kèm lý do", async () => {
+    api.getStudentProfile.mockResolvedValue({
+      ...mockProfile,
+      student: {
+        studentCode: "SV20260013",
+        fullName: "Trần Văn Bình",
+      },
+    });
+
+    renderView();
+
+    const button = await screen.findByTestId("send-advice");
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", expect.stringContaining("chưa có email"));
   });
 
   it("không tìm thấy sinh viên (404): hiển thị cảnh báo lỗi và nút quay lại", async () => {

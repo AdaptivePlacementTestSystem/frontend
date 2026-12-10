@@ -41,7 +41,10 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-const CEFR_TARGETS: CefrTarget[] = ["A1", "A2", "B1", "B2"];
+/** Ngân hàng câu hỏi hiện chỉ có A1–B2 (SRS 4.7); form không cho tạo mức vùng biên. */
+const FORM_CEFR_TARGETS = ["A1", "A2", "B1", "B2"] as const;
+type FormCefrTarget = (typeof FORM_CEFR_TARGETS)[number];
+const CEFR_TARGETS: readonly CefrTarget[] = FORM_CEFR_TARGETS;
 const EMPTY: Values = {
   content: "",
   optA: "",
@@ -110,7 +113,9 @@ export function ItemForm({ itemId }: { itemId?: string }) {
       optD: it.options.D,
       correctAnswer: it.correctAnswer,
       skill: it.skill,
-      cefrTarget: it.cefrTarget,
+      cefrTarget: FORM_CEFR_TARGETS.includes(it.cefrTarget as FormCefrTarget)
+        ? (it.cefrTarget as FormCefrTarget)
+        : "A1",
       topicTag: it.topicTag ?? "",
       irtB: it.irtB,
       expGeneral: exp?.general ?? "",
@@ -216,7 +221,9 @@ export function ItemForm({ itemId }: { itemId?: string }) {
           <Label htmlFor="cefrTarget">{vi.items.cefr}</Label>
           <NativeSelect id="cefrTarget" {...register("cefrTarget")}>
             {CEFR_TARGETS.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {vi.cefrLevel[c]}
+              </option>
             ))}
           </NativeSelect>
         </div>
