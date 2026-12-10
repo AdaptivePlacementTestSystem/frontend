@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getActiveSession, getResult, getReview, startSession } from "@/lib/api/endpoints";
+import { normalizeNextItem } from "@/lib/api/normalize";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -96,5 +97,33 @@ describe("session API contract", () => {
     expect(result.ability).toEqual({ theta: null, standardError: null, ci95: null });
     expect(result.skillProfiles[0]?.scorePercent).toBeUndefined();
     expect(result.skillProfiles[0]?.cefrEstimate).toBeUndefined();
+  });
+
+  it("preserves optional sessionStatus on finished next-item responses", () => {
+    expect(
+      normalizeNextItem({
+        kind: "finished",
+        reason: "TIMEOUT",
+        sessionId: "sess-1",
+        sessionStatus: "ABANDONED",
+      }),
+    ).toEqual({
+      kind: "finished",
+      reason: "TIMEOUT",
+      sessionId: "sess-1",
+      sessionStatus: "ABANDONED",
+    });
+
+    expect(
+      normalizeNextItem({
+        kind: "finished",
+        reason: "SE_THRESHOLD",
+        sessionId: "sess-2",
+      }),
+    ).toEqual({
+      kind: "finished",
+      reason: "SE_THRESHOLD",
+      sessionId: "sess-2",
+    });
   });
 });

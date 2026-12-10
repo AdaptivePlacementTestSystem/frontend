@@ -33,6 +33,7 @@ type Audience = "student" | "staff" | "admin";
 export async function requireUser(audience: Audience): Promise<CurrentUser> {
   const user = await getSessionUser();
   if (!user) redirect("/login");
+  if (user.mustChangePassword) redirect("/change-password?first=1");
   const ok =
     audience === "admin"
       ? user.role === "ADMIN"
