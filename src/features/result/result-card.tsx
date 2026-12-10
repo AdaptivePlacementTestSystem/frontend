@@ -103,9 +103,11 @@ export function ResultCard({
         ? "Đạt ngưỡng tin cậy (SE < 0.45)"
         : isMaxItemsStop
           ? "Đã hoàn thành tối đa 25 câu hỏi"
-          : isTimeoutStop
-            ? "Hết thời gian làm bài"
-            : "Chưa có"))
+          : isBoundaryStop
+            ? stoppingReasonMap.ITEM_BANK_BOUNDARY
+            : isTimeoutStop
+              ? "Hết thời gian làm bài"
+              : "Chưa có"))
     : "Chưa có";
 
   const rawSkills: Array<

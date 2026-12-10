@@ -1610,6 +1610,16 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        EduZSkillProfileDto: {
+            score_percent: number;
+            /**
+             * @description Luôn null: Rasch 1PL chỉ có một θ chung, không suy ra CEFR theo kỹ năng (Q-05b).
+             * @example null
+             */
+            cefr_estimate: string | null;
+            items_administered: number;
+            correct_count: number;
+        };
         ProfileStudentInfoDto: {
             id: string;
             studentCode: string;
@@ -2084,16 +2094,6 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
             path: string;
-        };
-        EduZSkillProfileDto: {
-            score_percent: number;
-            /**
-             * @description Luôn null: Rasch 1PL chỉ có một θ chung, không suy ra CEFR theo kỹ năng (Q-05b).
-             * @example null
-             */
-            cefr_estimate: Record<string, never> | null;
-            items_administered: number;
-            correct_count: number;
         };
     };
     responses: never;

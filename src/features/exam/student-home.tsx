@@ -205,7 +205,10 @@ export function StudentHome({
                       <div className="flex flex-wrap items-center gap-2.5">
                         {isCompleted ? (
                           <span className="inline-flex h-6 items-center rounded-full bg-primary-fixed px-2.5 font-label-tag text-label-tag font-semibold text-primary-container">
-                            Đã thi {round.scoreCefr ? `• CEFR ${round.scoreCefr}` : ""}
+                            Đã thi{" "}
+                            {round.scoreCefr
+                              ? `• CEFR ${(vi.cefrLevel as Record<string, string>)[round.scoreCefr] ?? round.scoreCefr}`
+                              : ""}
                           </span>
                         ) : isExpiredSessionRound ? (
                           <span className="inline-flex h-6 items-center rounded-full bg-amber-100 px-2.5 font-label-tag text-label-tag font-semibold text-amber-800">

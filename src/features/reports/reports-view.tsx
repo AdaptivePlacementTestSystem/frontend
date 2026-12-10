@@ -540,7 +540,7 @@ export function ReportsView() {
                       const isMedium = item.errorRate >= 35 && item.errorRate < 60;
                       return (
                         <tr
-                          key={item.topicTag}
+                          key={`${item.topicTag}::${item.skill}`}
                           className="transition-colors hover:bg-surface-container-low"
                         >
                           <td className="px-space-md py-3.5 font-semibold text-on-surface">

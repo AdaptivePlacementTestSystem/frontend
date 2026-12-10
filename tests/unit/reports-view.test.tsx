@@ -204,4 +204,41 @@ describe("ReportsView với dữ liệu backend thật", () => {
     expect(table).toHaveTextContent("Từ vựng");
     expect(table).not.toHaveTextContent("Ngữ pháp");
   });
+
+  it("cùng một topicTag xuất hiện ở cả Từ vựng và Ngữ pháp: không cảnh báo trùng key", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    api.getClassErrorPatterns.mockResolvedValue([
+      {
+        topicTag: "relative_clauses",
+        skill: "GRAMMAR",
+        incorrectCount: 15,
+        totalCount: 20,
+        studentCount: 12,
+        errorRate: 75,
+      },
+      {
+        topicTag: "relative_clauses",
+        skill: "VOCABULARY",
+        incorrectCount: 8,
+        totalCount: 16,
+        studentCount: 6,
+        errorRate: 50,
+      },
+    ]);
+
+    renderView();
+
+    const table = await screen.findByTestId("error-patterns");
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(table).toHaveTextContent("Ngữ pháp");
+    expect(table).toHaveTextContent("Từ vựng");
+
+    const duplicateKeyWarning = consoleError.mock.calls.find((call) =>
+      String(call[0]).includes("Encountered two children with the same key"),
+    );
+    expect(duplicateKeyWarning).toBeUndefined();
+
+    consoleError.mockRestore();
+  });
 });

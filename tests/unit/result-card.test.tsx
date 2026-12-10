@@ -159,6 +159,19 @@ describe("S05 - ResultCard Component", () => {
     ).toBeInTheDocument();
   });
 
+  it("ánh xạ stoppingReason legacy 'BOUNDARY' sang nhãn ITEM_BANK_BOUNDARY, không lộ mã thô", () => {
+    const legacyBoundaryResult = {
+      ...mockResult,
+      meta: { ...mockResult.meta, stoppingReason: "BOUNDARY" },
+    } as unknown as SessionResult;
+
+    render(<ResultCard result={legacyBoundaryResult} />);
+    expect(screen.getByTestId("stopping-reason")).toHaveTextContent(
+      "Năng lực nằm ở rìa thang đo của ngân hàng câu hỏi",
+    );
+    expect(screen.getByTestId("stopping-reason")).not.toHaveTextContent("BOUNDARY");
+  });
+
   it("nút 'Xem giải thích chi tiết đáp án' là link điều hướng sang /student/results/[sessionId]/review (Issue #25)", () => {
     render(<ResultCard result={mockResult} />);
     const reviewLink = screen.getByTestId("open-review");
