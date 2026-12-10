@@ -89,7 +89,7 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
       setNetworkError(false);
       if (res.shouldStop) {
         if (res.sessionStatus === "ABANDONED") {
-          toast.warning(ABANDONED_TIMEOUT_MESSAGE);
+          toast.warning(ABANDONED_TIMEOUT_MESSAGE, { id: "exam-abandoned" });
           router.replace("/student/dashboard");
           return;
         }
@@ -105,7 +105,7 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
         await qc.invalidateQueries({ queryKey: ["next-item", sessionId] });
       } else if (e instanceof ApiError && e.code === "SESSION_EXPIRED") {
         if (session.itemCount < MIN_COMPLETED_ITEMS) {
-          toast.warning(ABANDONED_TIMEOUT_MESSAGE);
+          toast.warning(ABANDONED_TIMEOUT_MESSAGE, { id: "exam-abandoned" });
           router.replace("/student/dashboard");
         } else {
           toast.info("Thời gian làm bài đã kết thúc.");
@@ -396,7 +396,7 @@ export function ExamRunner({ sessionId }: { sessionId: string }) {
   const onExpired = useCallback(
     (itemCount: number) => {
       if (itemCount < MIN_COMPLETED_ITEMS) {
-        toast.warning(ABANDONED_TIMEOUT_MESSAGE);
+        toast.warning(ABANDONED_TIMEOUT_MESSAGE, { id: "exam-abandoned" });
         router.replace("/student/dashboard");
       } else {
         toast.info("Đã hết thời gian làm bài.");
@@ -417,7 +417,7 @@ export function ExamRunner({ sessionId }: { sessionId: string }) {
     if (finishedHandledRef.current === key) return;
     finishedHandledRef.current = key;
     if (finished.sessionStatus === "ABANDONED") {
-      toast.warning(ABANDONED_TIMEOUT_MESSAGE);
+      toast.warning(ABANDONED_TIMEOUT_MESSAGE, { id: "exam-abandoned" });
       router.replace("/student/dashboard");
     } else {
       router.replace(`/student/results/${finished.sessionId}`);
@@ -448,12 +448,17 @@ export function ExamRunner({ sessionId }: { sessionId: string }) {
 
   const current = next.data;
   if (current.kind === "finished") {
+    const isAbandoned = current.sessionStatus === "ABANDONED";
     return (
       <div className="space-y-3 py-12 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-fixed text-primary">
-          <MaterialIcon name="check_circle" size={24} />
+          <MaterialIcon name={isAbandoned ? "schedule" : "check_circle"} size={24} />
         </div>
-        <p className="text-base font-semibold text-on-surface">Đang tổng hợp kết quả bài thi...</p>
+        <p className="text-base font-semibold text-on-surface">
+          {isAbandoned
+            ? "Bài thi đã kết thúc do hết giờ khi chưa đủ 8 câu. Đang chuyển về trang chủ..."
+            : "Đang tổng hợp kết quả bài thi..."}
+        </p>
       </div>
     );
   }

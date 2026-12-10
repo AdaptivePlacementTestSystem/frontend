@@ -60,6 +60,12 @@ export function StudentHome({
   }
 
   const session = activeQuery.data?.session;
+  const isSessionExpired = Boolean(
+    session &&
+    Number.isFinite(Date.parse(session.expiresAt)) &&
+    Number.isFinite(Date.parse(session.serverTime)) &&
+    Date.parse(session.serverTime) >= Date.parse(session.expiresAt),
+  );
   const closed = activeQuery.data?.closedPrevious;
   const rounds = roundsQuery.data ?? [];
   const activeRound = session?.examRoundId
@@ -104,7 +110,7 @@ export function StudentHome({
       )}
 
       {/* 2. Resume Banner: Màn hình S02 - Banner làm tiếp bài thi dở dang */}
-      {session && (
+      {session && !isSessionExpired && (
         <section
           data-testid="resume-banner"
           className="rounded-xl border-[1.5px] border-[#F59E0B] bg-[#FFFBEB] p-5 shadow-[0_1px_3px_0_rgba(15,23,42,0.05)] transition-all hover:shadow-md sm:p-6"
@@ -183,6 +189,12 @@ export function StudentHome({
               const isScheduled = round.effectiveStatus === "SCHEDULED";
               const isCompleted = round.sessionStatus === "COMPLETED";
               const isInProgress = round.sessionStatus === "IN_PROGRESS";
+              const isExpiredSessionRound =
+                isInProgress &&
+                isSessionExpired &&
+                (session?.examRoundId
+                  ? round.id === session.examRoundId
+                  : Boolean(round.sessionId && round.sessionId === session?.sessionId));
 
               return (
                 <article
@@ -202,6 +214,10 @@ export function StudentHome({
                         {isCompleted ? (
                           <span className="inline-flex h-6 items-center rounded-full bg-primary-fixed px-2.5 font-label-tag text-label-tag font-semibold text-primary-container">
                             Đã thi {round.scoreCefr ? `• CEFR ${round.scoreCefr}` : ""}
+                          </span>
+                        ) : isExpiredSessionRound ? (
+                          <span className="inline-flex h-6 items-center rounded-full bg-amber-100 px-2.5 font-label-tag text-label-tag font-semibold text-amber-800">
+                            Hết giờ • Đang cập nhật
                           </span>
                         ) : isInProgress ? (
                           <span className="inline-flex h-6 items-center rounded-full bg-amber-100 px-2.5 font-label-tag text-label-tag font-semibold text-amber-800">
@@ -263,6 +279,15 @@ export function StudentHome({
                           <Link href={`/student/results/${round.sessionId}`}>
                             <span>Chi tiết</span>
                           </Link>
+                        </Button>
+                      ) : isExpiredSessionRound ? (
+                        <Button
+                          disabled
+                          variant="ghost"
+                          data-testid="session-expired-pending"
+                          className="inline-flex h-12 w-full cursor-not-allowed items-center justify-center rounded-lg bg-surface-container-high px-6 font-label-primary text-label-primary font-medium text-on-surface-variant/60 sm:w-auto"
+                        >
+                          Hết giờ · Đang cập nhật kết quả
                         </Button>
                       ) : isInProgress ? (
                         <Button

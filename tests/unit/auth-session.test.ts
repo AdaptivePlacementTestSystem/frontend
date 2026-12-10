@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { homeFor } from "@/lib/auth/roles";
 import { toCurrentUser } from "@/lib/auth/user";
 
 const mockCookiesGet = vi.fn();
@@ -139,6 +140,76 @@ describe("requireUser — server guard", () => {
     mockCookiesGet.mockReturnValue(undefined);
 
     await expect(requireUser("student")).rejects.toThrow("NEXT_REDIRECT:/login");
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
+  });
+});
+
+describe("RootRedirectPage", () => {
+  beforeEach(() => {
+    mockCookiesGet.mockReset();
+    mockRedirect.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("redirects to /change-password?first=1 when mustChangePassword is true", async () => {
+    const { default: RootRedirectPage } = await import("@/app/page");
+    mockCookiesGet.mockReturnValue({ value: "valid-token" });
+
+    for (const role of ["ADMIN", "TEACHER", "STUDENT"] as const) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              sub: `u-${role}`,
+              email: `${role.toLowerCase()}@example.com`,
+              role,
+              mustChangePassword: true,
+            }),
+            { status: 200 },
+          ),
+        ),
+      );
+
+      await expect(RootRedirectPage()).rejects.toThrow("NEXT_REDIRECT:/change-password?first=1");
+      expect(mockRedirect).toHaveBeenLastCalledWith("/change-password?first=1");
+    }
+  });
+
+  it("redirects to homeFor(role) when mustChangePassword is false", async () => {
+    const { default: RootRedirectPage } = await import("@/app/page");
+    mockCookiesGet.mockReturnValue({ value: "valid-token" });
+
+    for (const role of ["ADMIN", "TEACHER", "STUDENT"] as const) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              sub: `u-${role}`,
+              email: `${role.toLowerCase()}@example.com`,
+              role,
+              mustChangePassword: false,
+            }),
+            { status: 200 },
+          ),
+        ),
+      );
+
+      const expectedHome = homeFor(role);
+      await expect(RootRedirectPage()).rejects.toThrow(`NEXT_REDIRECT:${expectedHome}`);
+      expect(mockRedirect).toHaveBeenLastCalledWith(expectedHome);
+    }
+  });
+
+  it("redirects to /login when user is unauthenticated", async () => {
+    const { default: RootRedirectPage } = await import("@/app/page");
+    mockCookiesGet.mockReturnValue(undefined);
+
+    await expect(RootRedirectPage()).rejects.toThrow("NEXT_REDIRECT:/login");
     expect(mockRedirect).toHaveBeenCalledWith("/login");
   });
 });
