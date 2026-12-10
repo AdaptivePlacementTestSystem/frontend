@@ -381,7 +381,7 @@ export interface paths {
         };
         get: operations["ExamRoundController_listParticipants"];
         put?: never;
-        post?: never;
+        post: operations["ExamRoundController_addParticipant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4002,6 +4002,87 @@ export interface operations {
                             completed: number;
                             abandoned: number;
                         };
+                    };
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+        };
+    };
+    ExamRoundController_addParticipant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    studentCode: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        studentId: string;
+                        studentCode: string;
+                        fullName: string;
+                        note: string | null;
+                        /** Format: date-time */
+                        addedAt: string;
                     };
                 };
             };

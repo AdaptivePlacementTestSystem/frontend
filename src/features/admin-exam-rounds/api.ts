@@ -46,6 +46,10 @@ type RoundRecord =
   paths["/api/v1/exam-rounds/{id}"]["patch"]["responses"][200]["content"]["application/json"];
 type Participants =
   paths["/api/v1/exam-rounds/{id}/participants"]["get"]["responses"][200]["content"]["application/json"];
+type AddParticipantBody =
+  paths["/api/v1/exam-rounds/{id}/participants"]["post"]["requestBody"]["content"]["application/json"];
+type AddedParticipant =
+  paths["/api/v1/exam-rounds/{id}/participants"]["post"]["responses"][201]["content"]["application/json"];
 type ParticipantsQuery = NonNullable<
   paths["/api/v1/exam-rounds/{id}/participants"]["get"]["parameters"]["query"]
 >;
@@ -66,6 +70,8 @@ export const closeExamRound = (id: string) =>
   apiRequest<RoundRecord>(`${roundPath(id)}/close`, { method: "POST" });
 export const listParticipants = (id: string, query: ParticipantsQuery, signal?: AbortSignal) =>
   apiRequest<Participants>(`${roundPath(id)}/participants`, { query, signal });
+export const addParticipant = (id: string, body: AddParticipantBody) =>
+  apiRequest<AddedParticipant>(`${roundPath(id)}/participants`, { method: "POST", body });
 export const removeParticipant = (id: string, studentId: string) =>
   apiRequest<
     paths["/api/v1/exam-rounds/{id}/participants/{studentId}"]["delete"]["responses"][200]["content"]["application/json"]
