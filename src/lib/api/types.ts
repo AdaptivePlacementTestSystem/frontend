@@ -27,6 +27,7 @@ export interface CurrentUser {
   role: UserRole;
   /** MSSV; chỉ sinh viên có. Backend chưa trả (BE-X14) — mock có. */
   studentCode: string | null;
+  mustChangePassword?: boolean;
 }
 
 export interface LoginResponse {

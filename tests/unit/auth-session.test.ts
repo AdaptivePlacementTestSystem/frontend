@@ -1,0 +1,144 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toCurrentUser } from "@/lib/auth/user";
+
+const mockCookiesGet = vi.fn();
+const mockRedirect = vi.fn((path: string): never => {
+  throw new Error(`NEXT_REDIRECT:${path}`);
+});
+
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>();
+  return {
+    ...actual,
+    cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+  };
+});
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: mockCookiesGet,
+  }),
+}));
+
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => mockRedirect(path),
+}));
+
+vi.mock("@/lib/env", () => ({
+  env: {
+    API_BASE_URL: "http://localhost:3001/api/v1",
+  },
+}));
+
+describe("toCurrentUser — mustChangePassword", () => {
+  it("maps mustChangePassword boolean and defaults missing field to false", () => {
+    expect(
+      toCurrentUser({
+        id: "u1",
+        email: "sv@example.com",
+        fullName: "Sinh Vien",
+        role: "STUDENT",
+        mustChangePassword: true,
+      })?.mustChangePassword,
+    ).toBe(true);
+
+    expect(
+      toCurrentUser({
+        id: "u1",
+        email: "sv@example.com",
+        fullName: "Sinh Vien",
+        role: "STUDENT",
+        mustChangePassword: false,
+      })?.mustChangePassword,
+    ).toBe(false);
+
+    const legacy = toCurrentUser({
+      sub: "u1",
+      email: "sv@example.com",
+      role: "STUDENT",
+    });
+    expect(legacy).toMatchObject({
+      id: "u1",
+      email: "sv@example.com",
+      fullName: "sv@example.com",
+      role: "STUDENT",
+      studentCode: null,
+      mustChangePassword: false,
+    });
+  });
+});
+
+describe("requireUser — server guard", () => {
+  beforeEach(() => {
+    mockCookiesGet.mockReset();
+    mockRedirect.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("redirects to /change-password?first=1 before role check when mustChangePassword is true", async () => {
+    const { requireUser } = await import("@/lib/auth/session");
+    mockCookiesGet.mockReturnValue({ value: "valid-token" });
+
+    for (const role of ["ADMIN", "TEACHER", "STUDENT"] as const) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              sub: `u-${role}`,
+              email: `${role.toLowerCase()}@example.com`,
+              role,
+              mustChangePassword: true,
+            }),
+            { status: 200 },
+          ),
+        ),
+      );
+
+      // Even when audience mismatches role (e.g. STUDENT on admin), mustChangePassword redirects first
+      await expect(requireUser(role === "STUDENT" ? "admin" : "student")).rejects.toThrow(
+        "NEXT_REDIRECT:/change-password?first=1",
+      );
+      expect(mockRedirect).toHaveBeenLastCalledWith("/change-password?first=1");
+    }
+  });
+
+  it("returns user normally when mustChangePassword is false and role matches audience", async () => {
+    const { requireUser } = await import("@/lib/auth/session");
+    mockCookiesGet.mockReturnValue({ value: "valid-token" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            sub: "u-teacher",
+            email: "gv@example.com",
+            role: "TEACHER",
+            mustChangePassword: false,
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+
+    const user = await requireUser("staff");
+    expect(user).toMatchObject({
+      id: "u-teacher",
+      email: "gv@example.com",
+      role: "TEACHER",
+      mustChangePassword: false,
+    });
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("redirects to /login when token cookie is absent", async () => {
+    const { requireUser } = await import("@/lib/auth/session");
+    mockCookiesGet.mockReturnValue(undefined);
+
+    await expect(requireUser("student")).rejects.toThrow("NEXT_REDIRECT:/login");
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
+  });
+});
