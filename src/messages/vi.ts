@@ -199,7 +199,6 @@ export const vi = {
     home: "Trang chủ",
     history: "Lịch sử bài thi",
     items: "Ngân hàng câu hỏi",
-    reviewQueue: "Duyệt câu hỏi",
     reports: "Báo cáo thống kê",
     students: "Tra cứu sinh viên",
     logout: "Đăng xuất",

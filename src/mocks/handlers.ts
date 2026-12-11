@@ -361,20 +361,6 @@ export function createHandlers(db: MockDb): HttpHandler[] {
       });
       return HttpResponse.json({ data, total: rows.length });
     }),
-    http.post(`${API}/items/generate-explanation`, async ({ request }: Req) => {
-      const u = authUser(request);
-      if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
-      if (!isStaffUser(u)) return err(403, "FORBIDDEN", "Không có quyền");
-      const b = (await request.json().catch(() => null)) as { correctAnswer?: OptionKey } | null;
-      const ok = b?.correctAnswer ?? "A";
-      return HttpResponse.json({
-        v: 1,
-        general: "(mock) Giải thích chung do AI sinh.",
-        options: Object.fromEntries(
-          OPTION_KEYS.map((k) => [k, k === ok ? "(mock) Đáp án đúng." : "(mock) Phương án sai."]),
-        ),
-      });
-    }),
     http.get(`${API}/items/:id`, ({ request, params }: Req) => {
       const u = authUser(request);
       if (!u) return err(401, "UNAUTHENTICATED", "Chưa đăng nhập");
