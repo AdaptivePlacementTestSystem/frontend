@@ -1,6 +1,5 @@
 import { apiDownload, apiRequest, apiUpload, type DownloadResult } from "./client";
 import { normalizeNextItem, normalizeReview, normalizeSessionResult } from "./normalize";
-import { type ItemStatusValue as ItemStatus } from "@apt/shared-types";
 import type { paths } from "./schema";
 import type {
   AccountKind,
@@ -20,12 +19,10 @@ import type {
   ClassErrorPattern,
   CurrentUser,
   ExamRoundDetail,
-  ExplanationContent,
   ExportType,
   HistoryRow,
   ItemDetail,
   ItemFilters,
-  ItemInput,
   ItemRow,
   NextItemResult,
   OptionKey,
@@ -89,7 +86,6 @@ export const endpoints = {
   examRoundCurrentSession: (id: string) => `/exam-rounds/${id}/session/current`,
   items: () => "/items",
   item: (id: string) => `/items/${id}`,
-  generateExplanation: () => "/items/generate-explanation", // TODO-CONFIRM (K4d): chưa có trong hợp đồng BE
   classDistribution: () => "/reports/class-distribution", // code hiện tại: /reports/distribution (G-11)
   errorPatterns: () => "/reports/error-patterns",
   exportCsv: () => "/reports/export-csv",
@@ -238,23 +234,6 @@ export const listItems = async (
 
 export const getItem = (id: string, signal?: AbortSignal) =>
   apiRequest<ItemDetail>(endpoints.item(id), { signal });
-
-/** @deprecated DC-32: BE không còn POST /items; chỉ phục vụ item-form (giữ làm tham khảo, không có route). */
-export const createItem = (
-  body: ItemInput & { submit?: ItemStatus | "DRAFT" | "FIRST_APPROVED" | "FINAL_APPROVED" },
-) => apiRequest<ItemDetail>(endpoints.items(), { method: "POST", body });
-
-/** @deprecated DC-32: BE không còn PUT /items/:id. */
-export const updateItem = (
-  id: string,
-  body: ItemInput & { submit?: ItemStatus | "DRAFT" | "FIRST_APPROVED" },
-) => apiRequest<ItemDetail>(endpoints.item(id), { method: "PUT", body });
-
-export const generateExplanation = (body: {
-  content: string;
-  options: Record<OptionKey, string>;
-  correctAnswer: OptionKey;
-}) => apiRequest<ExplanationContent>(endpoints.generateExplanation(), { method: "POST", body });
 
 // ───────── Báo cáo (SRS v3.0, lọc theo kỳ thi examRoundId) ─────────
 export const getClassDistribution = (examRoundId?: string, signal?: AbortSignal) =>
