@@ -3,13 +3,12 @@
 Giao diện web cho hệ thống kiểm tra xếp lớp tiếng Anh thích ứng (CAT–Rasch). Next.js (App Router) + TypeScript, Tailwind CSS + shadcn/ui.
 
 > Frontend **chỉ hiển thị và thu thập dữ liệu**; mọi tính toán CAT (EAP, chọn câu, điều kiện dừng, CEFR) nằm ở Backend.
-> Kế hoạch & theo dõi: `D:\TLCN\Tuan4\KE_HOACH_TRIEN_KHAI_FRONTEND.md`, `D:\TLCN\Tuan4\TRACKING_TRIEN_KHAI_FRONTEND.md`.
-> Quyết định thiết kế: `0.docs/tracking/DECISIONS_LOG.md` (#48–#57).
+> Tài liệu tham chiếu: [`CODING_CONVENTION.md`](./CODING_CONVENTION.md), [`TECH_DEBT.md`](./TECH_DEBT.md).
 
 ## Yêu cầu
 
 - Node.js ≥ 22 (đang dùng 24), npm.
-- Backend NestJS chạy tại `API_BASE_URL` (hoặc dùng dữ liệu giả lập MSW — sẽ có ở FE2).
+- Backend NestJS chạy tại `API_BASE_URL` (hoặc chạy chế độ giả lập MSW với `MOCK_API=1`).
 
 ## Chạy thử
 
@@ -40,14 +39,16 @@ Repo này **công khai**: không commit `.env*` (trừ `.env.example`), token, d
 
 ## CI/CD
 
-Pipeline GitHub Actions `.github/workflows/pipeline.yml`:
+Pipeline GitHub Actions `.github/workflows/pipeline.yml` gồm các job:
 
-1. **build-test:** `npm ci` → lint → jscpd (trùng lặp ≤ 3%) → typecheck → kiểm định dạng → test + coverage → build → (SonarCloud nếu có `SONAR_TOKEN`)
-2. **security:** gitleaks (toàn lịch sử), `npm audit --omit=dev --audit-level=high`, dependency-review (trên PR)
-3. **package:** build image Docker (`Dockerfile`), đẩy GHCR, tag theo mã commit (chỉ khi push vào `develop`)
-4. **deploy:** SSH vào server staging, chạy `deploy.sh` (do pipeline backend chép lên server)
+1. **`build-test`:** `npm ci` → đối chiếu `schema.d.ts` (`gen:api` + `check-api-types.cjs`) → `lint` → `dup` (jscpd ≤ 3%) → `typecheck` → `format:check` → `test:cov` → `build` → (SonarCloud nếu có `SONAR_TOKEN`).
+2. **`e2e`:** Chạy Playwright (`npm run test:e2e:mock`, `MOCK_API=1`) trên Chromium song song với `build-test`.
+3. **`security`:** Quét secret toàn lịch sử bằng Gitleaks, `npm audit --omit=dev --audit-level=high`, `dependency-review` (trên PR).
+4. **`package`:** Đóng gói Docker image (`Dockerfile`), đẩy lên GHCR gắn thẻ theo commit SHA và nhánh (chỉ chạy sau `build-test`, `security`, `e2e` khi `push` hoặc `workflow_dispatch` trên `develop` / `main`).
+5. **`deploy-staging`:** SSH triển khai lên staging (`deploy.sh staging frontend`) khi kích hoạt thủ công (`workflow_dispatch`) trên nhánh `develop`.
+6. **`deploy-production`:** SSH triển khai lên production (`deploy.sh production frontend`) khi `push` vào nhánh `main`.
 
-Rollback: `rollback.yml`. Health: `GET /api/health` (sâu, 503 nếu backend không sẵn sàng), `GET /api/health/live`. Secrets lưu trong GitHub Environment `staging`.
+Ngoài ra, workflow `.github/workflows/codeql.yml` chạy job **`analyze`** (GitHub CodeQL cho `javascript-typescript`), và `.github/workflows/rollback.yml` phục vụ rollback. Health: `GET /api/health` (sâu, 503 nếu backend không sẵn sàng), `GET /api/health/live`. Secrets lưu trong GitHub Environment `staging` và `production`.
 
 Tài liệu liên quan: [`CODING_CONVENTION.md`](./CODING_CONVENTION.md), [`TECH_DEBT.md`](./TECH_DEBT.md).
 
@@ -55,10 +56,10 @@ Tài liệu liên quan: [`CODING_CONVENTION.md`](./CODING_CONVENTION.md), [`TECH
 
 ```
 src/
-  app/                  # App Router; api/proxy/[...path] = BFF (FE3.2)
+  app/                  # App Router; api/proxy/[...path] = BFF
   components/ui/        # shadcn/ui (sinh tự động, không sửa tay nếu không cần)
-  features/{auth,exam,result,history,items,reports}/
-  lib/                  # api/ (client, endpoints, errors), auth/, env, enums
+  features/             # auth, exam, result, history, items, reports, admin-*
+  lib/                  # api/ (client, endpoints, errors, schema.d.ts), auth/, env
   messages/vi.ts        # mọi chuỗi hiển thị (chỉ tiếng Việt)
   mocks/                # MSW + fixtures (dữ liệu giả, gắn nhãn mock)
 tests/{unit,e2e}/
@@ -74,6 +75,6 @@ MOCK_API=1 API_BASE_URL=http://localhost:3001/api/v1 npm run dev
 
 ## Lưu ý
 
-- Token đăng nhập sẽ nằm trong cookie `httpOnly` do lớp BFF đặt; **không** dùng `localStorage`.
+- Token đăng nhập nằm trong cookie `httpOnly` do lớp BFF đặt; **không** dùng `localStorage`.
 - `src/proxy.ts` (Next 16 thay `middleware.ts`) chặn route theo vai trò chỉ để UX đúng — **không phải lớp bảo mật**; Backend mới là nơi kiểm quyền.
-- Kiểu dữ liệu API: tạm viết tay (`src/lib/enums.ts`), sẽ thay bằng kiểu sinh từ OpenAPI khi Backend có Swagger.
+- Enum, reason codes và `ErrorCode` dùng chung từ `@apt/shared-types` (`git+https://github.com/AdaptivePlacementTestSystem/shared-types.git#v3.1.0`); kiểu DTO API được sinh từ `openapi.json` qua `openapi-typescript` (`npm run gen:api`) vào `src/lib/api/schema.d.ts`.
