@@ -51,19 +51,16 @@ export function CreateExamRoundView() {
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <Link
             href="/admin/exam-rounds"
-            className="flex items-center gap-1 text-on-surface-variant hover:text-primary"
-          >
-            <MaterialIcon name="calendar_month" size={17} /> Quản trị kỳ thi / Tạo kỳ thi mới
-          </Link>
-          <Link
-            href="/admin/exam-rounds"
-            className="flex items-center gap-1 rounded-lg bg-surface-container px-3 py-2 text-on-surface-variant"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
           >
             <MaterialIcon name="arrow_back" size={18} /> Quay lại danh sách kỳ thi
           </Link>
+          <span className="inline-flex items-center gap-1 text-on-surface-variant">
+            <MaterialIcon name="calendar_month" size={17} /> Quản trị kỳ thi / Tạo kỳ thi mới
+          </span>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="text-[32px] font-bold tracking-tight">Tạo kỳ thi khảo thí mới</h1>

@@ -1,5 +1,5 @@
 # Pipeline CI/CD frontend — CHƯA CHẠY THỬ trên GitHub. Kiểm bằng `actionlint`, thử trên nhánh chore/ci-* trước khi bật required.
-# Chặng: 1 build → 2 lint/static → 3 test → 4 bảo mật → 5 đóng gói Docker (GHCR) → 6 deploy staging (+ smoke test trong deploy.sh).
+# Chặng: 1 build → 2 lint/static → 3 test (unit + E2E Playwright) → 4 bảo mật → 5 đóng gói Docker (GHCR) → 6 deploy staging (+ smoke test trong deploy.sh).
 name: pipeline
 
 on:
@@ -68,6 +68,37 @@ jobs:
         if: env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@v7
 
+  # ── Chặng 3b: E2E trình duyệt thật (Playwright + backend giả MOCK_API=1) ──────────────
+  # Chạy song song với build-test để không kéo dài thời gian phản hồi; `package` chờ job này.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true" # Playwright: không dùng lại server cũ, bật retry 1 lần, chặn test.only
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Cài Chromium cho Playwright (kèm thư viện hệ thống)
+        run: npx playwright install --with-deps chromium
+      - name: E2E luồng chính (đăng nhập, phân quyền, làm bài, duyệt câu, tra cứu)
+        run: npm run test:e2e:mock
+      - name: Báo cáo Playwright khi thất bại
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # ── Chặng 4: bảo mật ───────────────────────────────────────────────────────────────────
   security:
     name: security
@@ -96,7 +127,7 @@ jobs:
   # ── Chặng 5: đóng gói Docker, đẩy GHCR (trên develop & main) ──────────────────────────
   package:
     name: package
-    needs: [build-test, security]
+    needs: [build-test, security, e2e]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 20

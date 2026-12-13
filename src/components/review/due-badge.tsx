@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import { vi } from "@/messages/vi";
 
 interface DueBadgeProps {
@@ -27,34 +27,29 @@ export function DueBadge({ dueAt, showDate = true }: DueBadgeProps) {
     minute: "2-digit",
   }).format(dueDate);
 
-  if (diffMs < 0) {
-    return (
-      <div className="inline-flex items-center gap-1.5" data-testid="due-badge">
-        <Badge variant="destructive" className="font-semibold">
-          {vi.tasks.overdue}
-        </Badge>
-        {showDate && <span className="text-xs text-muted-foreground">{formattedDate}</span>}
-      </div>
-    );
-  }
+  const pillClass =
+    diffMs < 0
+      ? "bg-error-container text-error"
+      : diffHours <= 24
+        ? "bg-amber-100 text-amber-800"
+        : "bg-surface-container-high text-primary";
 
-  if (diffHours <= 24) {
-    return (
-      <div className="inline-flex items-center gap-1.5" data-testid="due-badge">
-        <Badge className="bg-amber-500 text-white hover:bg-amber-600 font-semibold">
-          Hạn trong 24h
-        </Badge>
-        {showDate && <span className="text-xs text-muted-foreground">{formattedDate}</span>}
-      </div>
-    );
-  }
+  const statusText =
+    diffMs < 0 ? vi.tasks.overdue : diffHours <= 24 ? "Hạn trong 24h" : `Còn ${diffDays} ngày`;
 
   return (
-    <div className="inline-flex items-center gap-1.5" data-testid="due-badge">
-      <Badge variant="outline" className="font-medium text-muted-foreground">
-        {`Còn ${diffDays} ngày`}
-      </Badge>
-      {showDate && <span className="text-xs text-muted-foreground">{formattedDate}</span>}
+    <div className="flex shrink-0 flex-col items-start gap-1 md:items-end" data-testid="due-badge">
+      <div
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-label-tag text-label-tag font-semibold ${pillClass}`}
+      >
+        <MaterialIcon name="schedule" size={16} />
+        <span>{statusText}</span>
+      </div>
+      {showDate && (
+        <span className="font-body-sm text-body-sm text-on-surface-variant">
+          {vi.tasks.dueAtLabel} {formattedDate}
+        </span>
+      )}
     </div>
   );
 }

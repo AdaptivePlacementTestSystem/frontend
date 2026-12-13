@@ -1,44 +1,25 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { ApiError } from "@/lib/api/errors";
 import { getStudentProfile } from "@/lib/api/endpoints";
+import { CEFR_COLORS } from "@/lib/ui/badge-colors";
 import { ResultCard } from "@/features/result/result-card";
 import { vi } from "@/messages/vi";
-import {
-  ArrowLeft,
-  Printer,
-  Mail,
-  History,
-  CheckCircle2,
-  AlertTriangle,
-  User,
-  FileEdit,
-  Save,
-  GraduationCap,
-} from "lucide-react";
 
 interface StudentProfileViewProps {
   studentId: string;
+  basePath?: string;
 }
 
-export function StudentProfileView({ studentId }: StudentProfileViewProps) {
-  const [academicNote, setAcademicNote] = useState("");
-  const [noteSaved, setNoteSaved] = useState(false);
-
+export function StudentProfileView({
+  studentId,
+  basePath = "/teacher/students",
+}: StudentProfileViewProps) {
   const q = useQuery({
     queryKey: ["profile", studentId],
     queryFn: ({ signal }) => getStudentProfile(studentId, signal),
@@ -48,39 +29,15 @@ export function StudentProfileView({ studentId }: StudentProfileViewProps) {
   const notFound =
     q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 403);
 
-  const handleSaveNote = () => {
-    setNoteSaved(true);
-    setTimeout(() => setNoteSaved(false), 3000);
-  };
-
-  const getRecommendedPathway = (cefr?: string | null) => {
-    switch (cefr) {
-      case "PRE_A1":
-        return "English Foundation Pre-A1";
-      case "A1":
-        return "General English A1 (Beginner)";
-      case "A2":
-        return "Pre-Intermediate English A2";
-      case "B1":
-        return "Intermediate English B1";
-      case "B2":
-        return "English Academic Pathway B2";
-      case "C1_PLUS":
-        return "Advanced Academic & Professional C1+";
-      default:
-        return "Đang chờ phân loại";
-    }
-  };
-
   if (q.isLoading) {
     return (
-      <div className="max-w-[1120px] mx-auto py-8 space-y-6">
+      <div className="mx-auto max-w-[1120px] space-y-6 py-4">
         <div className="flex items-center gap-2">
           <Link
-            href="/teacher/students"
-            className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+            href={basePath}
+            className="inline-flex items-center gap-1.5 font-label-primary text-label-primary font-semibold text-primary hover:underline"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <MaterialIcon name="arrow_back" size={20} />
             <span>{vi.students.backToLookup}</span>
           </Link>
         </div>
@@ -91,20 +48,20 @@ export function StudentProfileView({ studentId }: StudentProfileViewProps) {
 
   if (q.isError) {
     return (
-      <div className="max-w-[1120px] mx-auto py-8 space-y-6">
+      <div className="mx-auto max-w-[1120px] space-y-6 py-4">
         <div className="flex items-center gap-2">
           <Link
-            href="/teacher/students"
-            className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+            href={basePath}
+            className="inline-flex items-center gap-1.5 font-label-primary text-label-primary font-semibold text-primary hover:underline"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <MaterialIcon name="arrow_back" size={20} />
             <span>{vi.students.backToLookup}</span>
           </Link>
         </div>
         {notFound ? (
           <Alert variant="destructive" className="rounded-xl border shadow-sm">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription className="text-base font-medium">
+            <MaterialIcon name="warning" size={18} />
+            <AlertDescription className="text-body-default font-medium">
               {vi.students.notFoundStudent} ({studentId})
             </AlertDescription>
           </Alert>
@@ -125,252 +82,249 @@ export function StudentProfileView({ studentId }: StudentProfileViewProps) {
       .join("")
       .toUpperCase() || "SV";
 
+  // Chỉ hiển thị dữ liệu có thật từ hồ sơ mới nhất, thiếu thì ghi "Chưa có".
+  const latestCefr = latest?.cefrLevel ?? null;
+  const latestTheta = latest?.ability?.theta ?? null;
+  const latestCefrLabel = latestCefr ? vi.cefrLevel[latestCefr] : "Chưa có";
+  const latestThetaLabel =
+    latestTheta == null ? "Chưa có" : `${latestTheta >= 0 ? "+" : ""}${latestTheta.toFixed(2)}`;
+  const hasEmail = Boolean(student.email);
+
   return (
-    <div className="max-w-[1120px] mx-auto py-6 space-y-8 animate-in fade-in-50 duration-300">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-space-lg pb-space-2xl">
       {/* Top Action Bar & Navigation Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col justify-between gap-space-md sm:flex-row sm:items-center">
         <Link
-          href="/teacher/students"
+          href={basePath}
           data-testid="back-to-lookup"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary/80 transition-colors w-fit"
+          className="inline-flex w-fit items-center gap-space-xs font-label-primary text-label-primary font-semibold text-primary transition-colors hover:text-on-primary-fixed-variant"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <MaterialIcon name="arrow_back" size={20} />
           <span>{vi.students.backToLookup}</span>
         </Link>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto">
-          <Button
-            variant="outline"
-            size="sm"
+        <div className="flex items-center gap-space-sm self-end sm:self-auto">
+          <button
             onClick={() => window.print()}
-            className="gap-2 shadow-sm rounded-xl"
+            className="inline-flex h-10 cursor-pointer items-center gap-space-xs rounded-xl bg-surface-container-lowest px-space-md font-label-primary text-label-primary text-on-surface shadow-sm transition-colors hover:bg-surface-container-high"
             type="button"
           >
-            <Printer className="h-4 w-4 text-muted-foreground" />
+            <MaterialIcon name="print" size={20} className="text-outline" />
             <span>Xuất phiếu báo</span>
-          </Button>
-          <Button
-            size="sm"
-            className="gap-2 shadow-sm rounded-xl"
+          </button>
+          <button
+            className="inline-flex h-10 cursor-pointer items-center gap-space-xs rounded-xl bg-primary-container px-space-md font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
             type="button"
+            data-testid="send-advice"
+            disabled={!hasEmail}
+            title={
+              hasEmail
+                ? "Mở email soạn thư tư vấn học thuật cho sinh viên"
+                : "Sinh viên chưa có email nên không thể gửi tư vấn học thuật."
+            }
             onClick={() => {
-              if (student.email) {
+              if (hasEmail && student.email) {
                 window.location.href = `mailto:${student.email}?subject=Tư vấn học thuật bài thi CAT`;
               }
             }}
           >
-            <Mail className="h-4 w-4" />
+            <MaterialIcon name="mail" size={20} className="text-on-primary" />
             <span>Gửi tư vấn học thuật</span>
-          </Button>
+          </button>
         </div>
       </div>
 
-      {/* Student Profile Header Card */}
-      <div className="bg-card border rounded-2xl p-6 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-        <div className="flex items-start sm:items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-xl font-bold shrink-0 shadow-inner">
+      {/* Student Profile Header Card (chỉ hiển thị dữ liệu thật từ DB) */}
+      <div className="flex flex-col items-start justify-between gap-space-lg rounded-xl bg-surface-container-lowest p-space-lg shadow-sm lg:flex-row lg:items-center">
+        <div className="flex items-start gap-space-md sm:items-center">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-surface-container-high font-headline-lg text-headline-lg font-bold text-primary shadow-inner">
             {initials}
           </div>
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1
-                className="text-2xl font-bold tracking-tight text-foreground"
-                data-testid="student-profile-name"
-              >
-                {student.fullName}
-              </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                Đang theo học
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <div className="flex flex-col gap-space-xs">
+            <h1
+              className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface"
+              data-testid="student-profile-name"
+            >
+              {student.fullName}
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
               <span>
                 MSSV:{" "}
-                <strong className="font-semibold text-foreground font-mono">
+                <strong className="font-mono font-semibold text-on-surface">
                   {student.studentCode}
                 </strong>
               </span>
-              <span>•</span>
-              <span>{student.email || "Chưa cập nhật email"}</span>
-              <span>•</span>
-              <span>
-                Lớp: <strong className="font-semibold text-foreground">K2026-CNTT</strong>
-              </span>
-              <span>•</span>
-              <span>Khoa: Công nghệ thông tin</span>
+              {student.email && (
+                <>
+                  <span className="text-outline-variant">•</span>
+                  <span>{student.email}</span>
+                </>
+              )}
             </div>
           </div>
         </div>
 
         {/* Quick Metrics Summary on Profile */}
-        <div className="flex items-center gap-6 w-full lg:w-auto pt-2 lg:pt-0 justify-between lg:justify-end bg-muted/40 lg:bg-transparent p-4 lg:p-0 rounded-xl">
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">
+        <div className="flex w-full items-center justify-between gap-space-lg rounded-lg bg-surface-container-low p-space-md lg:w-auto lg:justify-end lg:bg-transparent lg:p-0">
+          <div className="flex flex-col">
+            <span className="font-label-tag text-label-tag text-on-surface-variant">
               {vi.students.evaluationHistory}
-            </p>
-            <p className="text-base font-bold text-primary font-mono">
+            </span>
+            <span className="font-title-question text-title-question text-primary">
               {vi.students.catSessionsCount(history.length)}
-            </p>
+            </span>
           </div>
-          <div className="w-px h-8 bg-border hidden lg:block" />
-          <div className="text-right lg:text-left">
-            <p className="text-xs font-medium text-muted-foreground">
-              {vi.students.learningPathway}
-            </p>
-            <p className="text-base font-bold text-emerald-600 dark:text-emerald-400">
-              {getRecommendedPathway(latest?.cefrLevel)}
-            </p>
+          <div className="hidden h-8 w-px bg-surface-variant lg:block" />
+          <div className="flex flex-col text-right lg:text-left">
+            <span className="font-label-tag text-label-tag text-on-surface-variant">
+              {vi.students.latestLevel}
+            </span>
+            <span
+              className="font-title-question text-title-question font-semibold text-teal"
+              data-testid="latest-cefr-metric"
+            >
+              {latestCefrLabel}
+              {latestTheta != null && (
+                <span className="ml-2 font-mono text-body-sm font-medium text-on-surface-variant">
+                  θ {latestThetaLabel}
+                </span>
+              )}
+            </span>
           </div>
         </div>
       </div>
 
       {/* Main Content Area */}
-      {latest ? (
-        <div className="space-y-8">
-          {/* Section 1: CEFR Placement & Rasch Theta Metric Panel */}
+      <div className="flex flex-col gap-space-lg">
+        {latest ? (
+          /* Section 1: CEFR Placement & Rasch Theta Metric Panel (Full 1120px width) */
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold tracking-tight text-foreground flex items-center gap-2">
-                <GraduationCap className="h-5 w-5 text-primary" />
+              <h2 className="flex items-center gap-space-xs font-headline-md text-headline-md text-on-surface">
+                <MaterialIcon name="school" size={20} className="text-primary" />
                 <span>Kết quả khảo thí gần nhất</span>
               </h2>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-muted-foreground font-mono">
-                  {latest.completedAt ? new Date(latest.completedAt).toLocaleString("vi-VN") : ""}
+              {latest.completedAt && (
+                <span className="font-mono text-body-sm text-on-surface-variant">
+                  {new Date(latest.completedAt).toLocaleString("vi-VN")}
                 </span>
-              </div>
+              )}
             </div>
-            <ResultCard result={latest} showFooter={false} showBackHome={false} />
+            <ResultCard result={latest} fullWidth showFooter={false} showBackHome={false} />
+          </div>
+        ) : (
+          <Alert
+            data-testid="no-profile-alert"
+            className="rounded-xl border bg-surface-container-lowest"
+          >
+            <MaterialIcon name="person" size={18} />
+            <AlertDescription className="text-body-default font-medium">
+              {vi.students.noProfile}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Section 2: History of CAT Assessment Sessions — luôn hiển thị, kể cả khi chưa có hồ sơ mới nhất */}
+        <div
+          className="flex flex-col rounded-xl bg-surface-container-lowest p-space-lg shadow-sm"
+          data-testid="history-table"
+        >
+          <div className="mb-space-md flex items-center justify-between pb-space-xs">
+            <div className="flex items-center gap-space-xs">
+              <MaterialIcon name="history" size={20} className="text-primary" />
+              <h3 className="font-headline-md text-headline-md text-on-surface">
+                {vi.students.catHistory}
+              </h3>
+            </div>
+            <span className="font-label-tag text-label-tag font-medium text-on-surface-variant">
+              Tổng số: {history.length} phiên thi
+            </span>
           </div>
 
-          {/* Section 2: History of CAT Assessment Sessions */}
-          <div
-            className="bg-card border rounded-2xl p-6 shadow-sm space-y-4"
-            data-testid="history-table"
-          >
-            <div className="flex items-center justify-between pb-2 border-b">
-              <div className="flex items-center gap-2">
-                <History className="h-5 w-5 text-primary" />
-                <h3 className="font-semibold text-lg text-foreground">{vi.students.catHistory}</h3>
-              </div>
-              <span className="text-xs text-muted-foreground font-medium">
-                Tổng cộng: {history.length} phiên thi
-              </span>
-            </div>
-
-            {history.length > 0 ? (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Ngày thi</TableHead>
-                      <TableHead>Kỳ thi / Mục đích</TableHead>
-                      <TableHead className="text-center">Số câu CAT</TableHead>
-                      <TableHead className="text-center">Trình độ CEFR</TableHead>
-                      <TableHead className="text-center">Năng lực (Rasch θ ± SE)</TableHead>
-                      <TableHead className="text-center">Trạng thái</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {history.map((row) => (
-                      <TableRow key={row.sessionId} className="hover:bg-muted/50 transition-colors">
-                        <TableCell className="font-medium">
+          {history.length > 0 ? (
+            <div className="w-full overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-surface-container-low font-label-tag text-label-tag text-on-surface-variant">
+                    <th className="rounded-l-lg px-space-md py-2.5">Ngày thi</th>
+                    <th className="px-space-md py-2.5">Kỳ thi / Mục đích</th>
+                    <th className="px-space-md py-2.5 text-center">Số câu CAT</th>
+                    <th className="px-space-md py-2.5 text-center">Trình độ CEFR</th>
+                    <th className="px-space-md py-2.5 text-center">Năng lực (Rasch θ ± SE)</th>
+                    <th className="rounded-r-lg px-space-md py-2.5 text-center">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-surface-container font-body-sm text-body-sm">
+                  {history.map((row) => {
+                    const cefrSwatch = row.cefrLevel ? CEFR_COLORS[row.cefrLevel] : null;
+                    const isCompleted = !row.status || row.status === "COMPLETED";
+                    return (
+                      <tr
+                        key={row.sessionId}
+                        className="transition-colors hover:bg-surface-container-low"
+                      >
+                        <td className="px-space-md py-3 font-medium whitespace-nowrap text-on-surface">
                           {row.completedAt
                             ? new Date(row.completedAt).toLocaleDateString("vi-VN")
                             : "—"}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="font-semibold text-foreground">
-                              {(row as { examRoundName?: string }).examRoundName ||
-                                row.examRoundTitle ||
-                                "Kỳ thi Xếp lớp Tiếng Anh"}
-                            </span>
-                            <span className="text-xs text-muted-foreground">Khảo sát năng lực</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-center font-mono">
+                        </td>
+                        <td className="px-space-md py-3 font-semibold text-on-surface">
+                          {(row as { examRoundName?: string }).examRoundName ||
+                            row.examRoundTitle ||
+                            "Kỳ thi Xếp lớp Tiếng Anh"}
+                        </td>
+                        <td className="px-space-md py-3 text-center font-mono whitespace-nowrap text-on-surface">
                           {row.itemsAdministered} câu
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {row.cefrLevel ? (
-                            <span className="inline-block px-2.5 py-0.5 rounded text-xs font-bold bg-primary/10 text-primary border border-primary/20">
+                        </td>
+                        <td className="px-space-md py-3 text-center whitespace-nowrap">
+                          {row.cefrLevel && cefrSwatch ? (
+                            <span
+                              className="inline-flex min-w-[48px] items-center justify-center rounded-full px-2.5 py-0.5 font-label-tag text-label-tag font-bold"
+                              style={{
+                                backgroundColor: cefrSwatch.bg,
+                                color: cefrSwatch.fg,
+                              }}
+                            >
                               {vi.cefrLevel[row.cefrLevel] || row.cefrLevel}
                             </span>
                           ) : (
-                            "—"
+                            <span className="text-outline">—</span>
                           )}
-                        </TableCell>
-                        <TableCell className="text-center font-mono text-xs">
+                        </td>
+                        <td className="px-space-md py-3 text-center font-mono text-xs whitespace-nowrap text-on-surface">
                           {row.theta !== undefined && row.theta !== null
-                            ? `${row.theta >= 0 ? "+" : ""}${row.theta.toFixed(2)} (±${(row.standardError ?? 0).toFixed(2)})`
+                            ? `${row.theta >= 0 ? "+" : ""}${row.theta.toFixed(2)}${
+                                row.standardError != null
+                                  ? ` (±${row.standardError.toFixed(2)})`
+                                  : ""
+                              }`
                             : "—"}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
-                            <CheckCircle2 className="h-3 w-3" />
+                        </td>
+                        <td className="px-space-md py-3 text-center whitespace-nowrap">
+                          <span
+                            className={
+                              isCompleted
+                                ? "inline-flex items-center gap-1 rounded-full bg-secondary-container/40 px-2.5 py-0.5 font-label-tag text-label-tag font-semibold text-on-secondary-container"
+                                : "inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-0.5 font-label-tag text-label-tag font-medium text-on-surface-variant"
+                            }
+                          >
+                            {isCompleted && <MaterialIcon name="check_circle" size={14} />}
                             {row.status ? vi.sessionStatus[row.status] || row.status : "Hoàn thành"}
                           </span>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground py-4 text-center">
-                Chưa có lịch sử làm bài thi nào.
-              </p>
-            )}
-          </div>
-
-          {/* Section 3: Academic Notes & Reviewer Comments */}
-          <div className="bg-card border rounded-2xl p-6 shadow-sm space-y-4">
-            <div className="flex items-center gap-2 pb-2 border-b">
-              <FileEdit className="h-5 w-5 text-primary" />
-              <h3 className="font-semibold text-lg text-foreground">{vi.students.academicNotes}</h3>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-            <div className="space-y-4">
-              <textarea
-                className="w-full rounded-xl border bg-muted/20 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary min-h-[100px] resize-y"
-                placeholder="Nhập ghi chú sư phạm, nhận xét điểm mạnh/yếu hoặc định hướng tư vấn xếp lớp cho sinh viên..."
-                value={academicNote}
-                onChange={(e) => setAcademicNote(e.target.value)}
-              />
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                <span className="text-xs text-muted-foreground">
-                  Ghi chú nội bộ cho giảng viên phụ trách khoa / bộ môn ngoại ngữ.
-                </span>
-                <div className="flex items-center gap-3 self-end sm:self-auto">
-                  {noteSaved && (
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 animate-in fade-in">
-                      <CheckCircle2 className="h-4 w-4" />
-                      {vi.students.noteSaved}
-                    </span>
-                  )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="gap-2 rounded-xl"
-                    onClick={handleSaveNote}
-                  >
-                    <Save className="h-4 w-4" />
-                    <span>{vi.students.saveNote}</span>
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
+          ) : (
+            <p className="py-4 text-center font-body-default text-body-default text-on-surface-variant">
+              Chưa có lịch sử làm bài thi nào.
+            </p>
+          )}
         </div>
-      ) : (
-        <Alert data-testid="no-profile-alert" className="rounded-xl border">
-          <User className="h-4 w-4" />
-          <AlertDescription className="text-base font-medium">
-            {vi.students.noProfile}
-          </AlertDescription>
-        </Alert>
-      )}
+      </div>
     </div>
   );
 }

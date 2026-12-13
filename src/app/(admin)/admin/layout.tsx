@@ -25,7 +25,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap"
       />
       <AdminSidebar user={user} />
-      <div className="md:pl-60">
+      <div className="md:pl-72">
         <AdminTopbar />
         <main className="px-4 py-6 md:px-8 md:py-8 md:pt-24">{children}</main>
       </div>

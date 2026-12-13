@@ -1,12 +1,26 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  Download,
+  FileSpreadsheet,
+  Lock,
+  Pencil,
+  Rocket,
+  Search,
+  Upload,
+  UserPlus,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { Button } from "@/components/ui/button";
 import { notifyError } from "@/lib/api/notify-error";
 import {
+  addParticipant,
   closeExamRound,
   getExamRound,
   listExamRounds,
@@ -41,6 +55,9 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
   const [status, setStatus] = useState<
     "" | "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "ABANDONED"
   >("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [studentCode, setStudentCode] = useState("");
+  const [note, setNote] = useState("");
   const query = useQuery({
     queryKey: ["exam-round", roundId],
     queryFn: ({ signal }) => getExamRound(roundId, signal),
@@ -81,6 +98,21 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
     },
     onError: notifyError,
   });
+  const add = useMutation({
+    mutationFn: (body: { studentCode: string; note?: string }) => addParticipant(roundId, body),
+    onSuccess: async (added) => {
+      toast.success(`Đã thêm thí sinh ${added.fullName} (${added.studentCode})`);
+      setStudentCode("");
+      setNote("");
+      setAddOpen(false);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["round-participants", roundId] }),
+        client.invalidateQueries({ queryKey: ["exam-rounds"] }),
+        client.invalidateQueries({ queryKey: ["overview"] }),
+      ]);
+    },
+    onError: notifyError,
+  });
   const download = async (format: "csv" | "xlsx") => {
     try {
       const { blob, filename } = await exportParticipants(roundId, format, {
@@ -112,42 +144,63 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
   };
   return (
     <div className="space-y-6">
-      <Link href="/admin/exam-rounds" className="text-primary hover:underline">
-        ← Danh sách kỳ thi
+      <Link
+        href="/admin/exam-rounds"
+        className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 active:scale-[0.98]"
+      >
+        <ArrowLeft className="size-4" />
+        Danh sách kỳ thi
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">{round.title}</h1>
-        <div className="flex flex-wrap gap-2">
+        <h1 className="text-3xl font-bold tracking-tight">{round.title}</h1>
+        <div className="flex flex-wrap items-center gap-2.5">
           {round.effectiveStatus !== "CLOSED" && (
             <Link
-              className="rounded-md border px-4 py-2"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
               href={`/admin/exam-rounds/${roundId}/edit`}
             >
+              <Pencil className="size-4 text-slate-500" />
               Sửa kỳ thi
             </Link>
           )}
-          {(round.effectiveStatus === "DRAFT" || round.effectiveStatus === "SCHEDULED") && (
+          {round.effectiveStatus !== "CLOSED" && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 cursor-pointer gap-2 rounded-xl border-emerald-200 bg-emerald-50/70 px-4 text-sm font-medium text-emerald-700 shadow-2xs transition-all hover:border-emerald-300 hover:bg-emerald-100/80 hover:text-emerald-800 active:scale-[0.98]"
+              onClick={() => setAddOpen(true)}
+            >
+              <UserPlus className="size-4" />
+              Thêm thí sinh
+            </Button>
+          )}
+          {round.effectiveStatus !== "CLOSED" && (
             <Link
-              className="rounded-md border px-4 py-2"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-4 text-sm font-medium text-blue-700 shadow-2xs transition-all hover:border-blue-300 hover:bg-blue-100/80 active:scale-[0.98]"
               href={`/admin/exam-rounds/${roundId}/import`}
             >
+              <Upload className="size-4" />
               Nhập danh sách thi
             </Link>
           )}
           {round.effectiveStatus === "DRAFT" && (
             <Button
+              className="h-10 cursor-pointer gap-2 rounded-xl px-4 font-semibold shadow-sm transition-all hover:shadow-md active:scale-[0.98]"
               disabled={action.isPending || count === undefined || count < 1}
               onClick={() => changeState("publish")}
             >
+              <Rocket className="size-4" />
               Công bố
             </Button>
           )}
           {(round.effectiveStatus === "DRAFT" || round.effectiveStatus === "OPEN") && (
             <Button
               variant="outline"
+              className="h-10 cursor-pointer gap-2 rounded-xl border-red-200 bg-white px-4 font-medium text-red-600 shadow-2xs transition-all hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.98]"
               disabled={action.isPending}
               onClick={() => changeState("close")}
             >
+              <Lock className="size-4" />
               {round.effectiveStatus === "DRAFT" ? "Hủy kỳ" : "Đóng kỳ"}
             </Button>
           )}
@@ -187,16 +240,26 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
       {
         <section className="space-y-4" aria-label="Theo dõi thí sinh">
           <h2 className="text-xl font-semibold">Theo dõi thí sinh</h2>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => void download("csv")}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="outline"
+              className="h-9 cursor-pointer gap-2 rounded-lg border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:bg-slate-50 active:scale-[0.98]"
+              onClick={() => void download("csv")}
+            >
+              <Download className="size-4 text-slate-500" />
               Xuất CSV
             </Button>
-            <Button variant="outline" onClick={() => void download("xlsx")}>
+            <Button
+              variant="outline"
+              className="h-9 cursor-pointer gap-2 rounded-lg border-emerald-200 bg-white px-3.5 text-sm font-medium text-emerald-700 shadow-2xs transition-all hover:bg-emerald-50 active:scale-[0.98]"
+              onClick={() => void download("xlsx")}
+            >
+              <FileSpreadsheet className="size-4 text-emerald-600" />
               Xuất Excel
             </Button>
           </div>
           <form
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap items-center gap-2.5"
             onSubmit={(event) => {
               event.preventDefault();
               setPage(1);
@@ -205,16 +268,22 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
           >
             <input
               aria-label="Tìm MSSV hoặc họ tên"
-              className="rounded-md border px-3 py-2"
+              placeholder="Tìm MSSV hoặc họ tên..."
+              className="h-10 min-w-60 rounded-xl border border-slate-200 bg-white px-3.5 text-sm shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <Button type="submit" variant="outline">
+            <Button
+              type="submit"
+              variant="default"
+              className="h-10 cursor-pointer gap-1.5 rounded-xl px-4 font-medium shadow-2xs transition-all hover:shadow-sm active:scale-[0.98]"
+            >
+              <Search className="size-4" />
               Tìm
             </Button>
             <select
               aria-label="Trạng thái dự thi"
-              className="rounded-md border px-3 py-2"
+              className="h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-700 shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               value={status}
               onChange={(event) => {
                 setPage(1);
@@ -305,6 +374,93 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
           )}
         </section>
       }
+      {addOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-participant-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => {
+            if (!add.isPending) setAddOpen(false);
+          }}
+        >
+          <div
+            className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              aria-label="Đóng hộp thoại"
+              disabled={add.isPending}
+              onClick={() => setAddOpen(false)}
+              className="absolute right-4 top-4 cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            >
+              <X className="size-4" />
+            </button>
+            <h2 id="add-participant-title" className="text-lg font-semibold text-slate-900">
+              Thêm thí sinh vào kỳ thi
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Nhập mã số sinh viên (MSSV) đã có tài khoản trong hệ thống để bổ sung trực tiếp vào kỳ
+              thi này.
+            </p>
+            <form
+              className="mt-4 space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const code = studentCode.trim();
+                if (!code) return;
+                const trimmedNote = note.trim();
+                add.mutate({
+                  studentCode: code,
+                  ...(trimmedNote ? { note: trimmedNote } : {}),
+                });
+              }}
+            >
+              <label className="block text-sm font-medium text-slate-700">
+                Mã số sinh viên (MSSV) <span className="text-red-600">*</span>
+                <input
+                  required
+                  maxLength={50}
+                  autoFocus
+                  placeholder="Ví dụ: 22110001"
+                  className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-normal text-slate-900 shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  value={studentCode}
+                  onChange={(event) => setStudentCode(event.target.value)}
+                />
+              </label>
+              <label className="block text-sm font-medium text-slate-700">
+                Ghi chú (không bắt buộc)
+                <input
+                  maxLength={255}
+                  placeholder="Ví dụ: Bổ sung danh sách đợt 2"
+                  className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-normal text-slate-900 shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={add.isPending}
+                  onClick={() => setAddOpen(false)}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={add.isPending || !studentCode.trim()}
+                  className="cursor-pointer gap-1.5"
+                >
+                  <UserPlus className="size-4" />
+                  {add.isPending ? "Đang thêm..." : "Thêm thí sinh"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

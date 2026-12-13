@@ -55,6 +55,25 @@ describe("S03 - ExamIntro Component", () => {
     expect(screen.getByTestId("intro-back")).toBeInTheDocument();
   });
 
+  it("hiển thị ngưỡng dừng SE < 0.45 nhất quán trên thông tin kỳ thi và mục Kết thúc sớm (Issue #24)", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Tối đa 25 câu hỏi \(Dừng khi SE < 0\.45\)/)).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByText(
+        /Bài thi có thể dừng sớm \(từ câu 8\) khi đạt độ tin cậy chuẩn \(SE < 0\.45\)\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/SE < 0\.35/)).not.toBeInTheDocument();
+  });
+
   it("gọi startSession khi nhấn nút xác nhận bắt đầu làm bài", async () => {
     const startSpy = vi
       .spyOn(endpoints, "startSession")
@@ -75,6 +94,104 @@ describe("S03 - ExamIntro Component", () => {
     await waitFor(() => {
       expect(startSpy).toHaveBeenCalledWith("round-cat-01");
     });
+  });
+
+  it("vô hiệu hóa nút bắt đầu khi kỳ thi chưa mở hoặc đã đóng", async () => {
+    vi.spyOn(endpoints, "getExamRoundDetail").mockResolvedValue({
+      id: "round-cat-01",
+      title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+      opensAt: "2026-11-11T08:00:00Z",
+      closesAt: "2026-11-11T12:00:00Z",
+      durationMinutes: 45,
+      status: "SCHEDULED",
+      effectiveStatus: "SCHEDULED",
+    });
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-start")).toBeDisabled();
+    });
+    expect(screen.getByTestId("start-blocked-reason")).toHaveTextContent("Kỳ thi chưa mở");
+    unmount();
+
+    vi.spyOn(endpoints, "getExamRoundDetail").mockResolvedValue({
+      id: "round-cat-01",
+      title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+      opensAt: "2026-11-11T08:00:00Z",
+      closesAt: "2026-11-11T12:00:00Z",
+      durationMinutes: 45,
+      status: "CLOSED",
+      effectiveStatus: "CLOSED",
+    });
+
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-start")).toBeDisabled();
+    });
+    expect(screen.getByTestId("start-blocked-reason")).toHaveTextContent("Kỳ thi đã đóng");
+  });
+
+  it("vô hiệu hóa nút bắt đầu khi đang có phiên dở hoặc kỳ thi đã hoàn thành", async () => {
+    vi.spyOn(endpoints, "getExamRoundDetail").mockResolvedValue({
+      id: "round-cat-01",
+      title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+      opensAt: "2026-11-11T08:00:00Z",
+      closesAt: "2026-11-11T12:00:00Z",
+      durationMinutes: 45,
+      status: "OPEN",
+      effectiveStatus: "OPEN",
+      sessionStatus: "IN_PROGRESS",
+    });
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-start")).toBeDisabled();
+    });
+    expect(screen.getByTestId("start-blocked-reason")).toHaveTextContent("bài thi dở dang");
+    unmount();
+
+    vi.spyOn(endpoints, "getExamRoundDetail").mockResolvedValue({
+      id: "round-cat-01",
+      title: "Kỳ thi xếp lớp tiếng Anh học kỳ 1 năm 2026",
+      opensAt: "2026-11-11T08:00:00Z",
+      closesAt: "2026-11-11T12:00:00Z",
+      durationMinutes: 45,
+      status: "OPEN",
+      effectiveStatus: "OPEN",
+      sessionStatus: "COMPLETED",
+    });
+
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ExamIntro roundId="round-cat-01" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-start")).toBeDisabled();
+    });
+    expect(screen.getByTestId("start-blocked-reason")).toHaveTextContent(
+      "đã hoàn thành bài thi của kỳ này",
+    );
   });
 
   it("chặn hiển thị nút disable 'Hủy bài cũ và bắt đầu lại' (O4) khi đang có phiên dở", async () => {

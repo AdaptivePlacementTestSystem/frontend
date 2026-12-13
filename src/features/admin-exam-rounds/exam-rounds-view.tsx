@@ -1,5 +1,6 @@
 ﻿"use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { MaterialIcon } from "@/components/ui/material-icon";
@@ -17,6 +18,7 @@ const date = (value: string) =>
     new Date(value),
   );
 export function ExamRoundsView() {
+  const router = useRouter();
   const [filter, setFilter] = useState<RoundStatus | "ALL">("ALL");
   const [search, setSearch] = useState("");
   const query = useQuery({
@@ -111,9 +113,14 @@ export function ExamRoundsView() {
                 </thead>
                 <tbody>
                   {filtered.map((r) => (
-                    <tr key={r.id} className="border-t border-slate-100">
+                    <tr
+                      key={r.id}
+                      onClick={() => router.push(`/admin/exam-rounds/${r.id}`)}
+                      className="cursor-pointer border-t border-slate-100 transition-colors hover:bg-blue-50/50"
+                    >
                       <td className="px-4 py-4 font-semibold">
                         <Link
+                          onClick={(event) => event.stopPropagation()}
                           className="text-primary hover:underline"
                           href={`/admin/exam-rounds/${r.id}`}
                         >

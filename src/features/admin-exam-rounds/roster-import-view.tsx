@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { Button } from "@/components/ui/button";
@@ -72,8 +73,12 @@ export function RosterImportView({ roundId }: { roundId: string }) {
   const rows = grid.data?.grid ?? [];
   return (
     <div className="space-y-6">
-      <Link href={`/admin/exam-rounds/${roundId}`} className="text-primary hover:underline">
-        ← Chi tiết kỳ thi
+      <Link
+        href={`/admin/exam-rounds/${roundId}`}
+        className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 active:scale-[0.98]"
+      >
+        <ArrowLeft className="size-4" />
+        Chi tiết kỳ thi
       </Link>
       <h1 className="text-3xl font-bold">Nhập danh sách thí sinh</h1>
       <p>

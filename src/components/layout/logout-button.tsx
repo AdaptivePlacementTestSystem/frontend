@@ -31,7 +31,7 @@ export function LogoutButton({ variant = "outline" }: { variant?: "outline" | "a
         data-testid="logout"
         title={vi.nav.logout}
         onClick={onClick}
-        className="flex items-center justify-center gap-1 rounded px-2 py-1.5 text-[13px] text-error transition-colors hover:bg-error-container hover:text-on-error-container disabled:opacity-60"
+        className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-red-200/90 bg-white px-2.5 py-2 text-[13px] font-medium text-red-600 shadow-2xs transition-all hover:border-red-300 hover:bg-red-50 active:scale-[0.98] disabled:opacity-60"
       >
         <MaterialIcon name="logout" size={16} />
         {vi.adminNav.logout}

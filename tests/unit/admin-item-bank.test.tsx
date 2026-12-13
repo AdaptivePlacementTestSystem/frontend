@@ -6,18 +6,21 @@ vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({
     isLoading: false,
     error: null,
-    data: [
-      {
-        id: "item-1",
-        content: "Example question",
-        status: "FINAL_APPROVED",
-        skill: "GRAMMAR",
-        cefrTarget: "B1",
-        irtB: 0.5,
-        options: { A: "one", B: "two", C: "three", D: "four" },
-        correctAnswer: "A",
-      },
-    ],
+    data: {
+      data: [
+        {
+          id: "item-1",
+          content: "Example question",
+          status: "FINAL_APPROVED",
+          skill: "GRAMMAR",
+          cefrTarget: "B1",
+          irtB: 0.5,
+          options: { A: "one", B: "two", C: "three", D: "four" },
+          correctAnswer: "A",
+        },
+      ],
+      total: 1,
+    },
   }),
 }));
 

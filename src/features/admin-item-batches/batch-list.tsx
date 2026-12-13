@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { BarChart3, ChevronRight, FileSpreadsheet, Sparkles } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 import type { paths } from "@/lib/api/schema";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/layout/states";
@@ -12,6 +14,7 @@ type BatchList =
   paths["/api/v1/item-batches"]["get"]["responses"][200]["content"]["application/json"];
 
 export function BatchListView() {
+  const router = useRouter();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [source, setSource] = useState("");
@@ -25,20 +28,31 @@ export function BatchListView() {
   });
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Lô câu hỏi</h1>
-        <Link className="rounded border px-4 py-2" href="/admin/item-batches/rejected">
-          Thống kê AI loại
-        </Link>
-        <Link className="rounded border px-4 py-2" href="/admin/item-batches/import">
-          Nhập Excel
-        </Link>
-        <Link
-          className="rounded bg-blue-700 px-4 py-2 text-white"
-          href="/admin/item-batches/generate"
-        >
-          Tạo lô AI
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Lô câu hỏi</h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
+            href="/admin/item-batches/rejected"
+          >
+            <BarChart3 className="size-4 text-amber-600" />
+            Thống kê AI loại
+          </Link>
+          <Link
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 text-sm font-medium text-emerald-700 shadow-2xs transition-all hover:border-emerald-300 hover:bg-emerald-50 active:scale-[0.98]"
+            href="/admin/item-batches/import"
+          >
+            <FileSpreadsheet className="size-4 text-emerald-600" />
+            Nhập Excel
+          </Link>
+          <Link
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md active:scale-[0.98]"
+            href="/admin/item-batches/generate"
+          >
+            <Sparkles className="size-4" />
+            Tạo lô AI
+          </Link>
+        </div>
       </div>
       <div className="flex flex-wrap gap-4">
         <label>
@@ -108,24 +122,35 @@ export function BatchListView() {
               </tr>
             </thead>
             <tbody>
-              {q.data.data.map((batch) => (
-                <tr key={batch.id} className="border-t">
-                  <td className="p-4">{batch.name || batch.id}</td>
-                  <td className="p-4">
-                    {batch.source === "AI_GENERATED" ? "AI sinh" : "Import file"}
-                  </td>
-                  <td className="p-4">{batchStatusLabels[batch.status] || batch.status}</td>
-                  <td className="p-4">{batch._count.items}</td>
-                  <td className="p-4">
-                    <Link
-                      className="text-blue-700 underline"
-                      href={`/admin/item-batches/${encodeURIComponent(batch.id)}`}
-                    >
-                      Chi tiết
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+              {q.data.data.map((batch) => {
+                const href = `/admin/item-batches/${encodeURIComponent(batch.id)}`;
+                return (
+                  <tr
+                    key={batch.id}
+                    onClick={() => router.push(href)}
+                    className="cursor-pointer border-t border-slate-100 transition-colors hover:bg-blue-50/50"
+                  >
+                    <td className="p-4 font-medium text-slate-900">{batch.name || batch.id}</td>
+                    <td className="p-4 text-slate-700">
+                      {batch.source === "AI_GENERATED" ? "AI sinh" : "Import file"}
+                    </td>
+                    <td className="p-4 text-slate-700">
+                      {batchStatusLabels[batch.status] || batch.status}
+                    </td>
+                    <td className="p-4 text-slate-700">{batch._count.items}</td>
+                    <td className="p-4 text-right">
+                      <Link
+                        onClick={(event) => event.stopPropagation()}
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100/70"
+                        href={href}
+                      >
+                        Chi tiết
+                        <ChevronRight className="size-3.5" />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </section>

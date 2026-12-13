@@ -37,13 +37,24 @@ type Values = z.infer<typeof schema>;
  * S16 — Đổi mật khẩu, dùng chung 3 role. `forced` = vào do mustChangePassword (BR-05): không có nút Hủy,
  * chỉ có thể Đăng xuất; đổi tự nguyện thì có nút Hủy.
  */
-export function ChangePasswordForm({ forced }: { forced: boolean }) {
+export function ChangePasswordForm({
+  forced,
+  inModal = false,
+  onSuccess,
+  onCancel,
+}: {
+  forced: boolean;
+  inModal?: boolean;
+  onSuccess?: () => void;
+  onCancel?: () => void;
+}) {
   const t = vi.auth.change;
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
+    reset,
     resetField,
     setFocus,
     formState: { errors, isSubmitting },
@@ -59,6 +70,11 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
         body: { currentPassword: values.currentPassword, newPassword: values.newPassword },
       });
       toast.success(t.success);
+      if (onSuccess) {
+        reset();
+        onSuccess();
+        return;
+      }
       // "/" được proxy.ts chuyển về trang chủ đúng role; token đã được cấp lại (mustChangePassword=false)
       router.replace("/");
       router.refresh();
@@ -75,17 +91,19 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
 
   return (
     <>
-      <div className="mb-5 text-center">
-        <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
-        {forced && (
-          <p
-            data-testid="cp-first-login-note"
-            className="mt-1.5 text-[15px] leading-6 text-muted-foreground"
-          >
-            {t.firstLogin}
-          </p>
-        )}
-      </div>
+      {!inModal && (
+        <div className="mb-5 text-center">
+          <h1 className="text-2xl font-bold tracking-tight">{t.title}</h1>
+          {forced && (
+            <p
+              data-testid="cp-first-login-note"
+              className="mt-1.5 text-[15px] leading-6 text-muted-foreground"
+            >
+              {t.firstLogin}
+            </p>
+          )}
+        </div>
+      )}
 
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="cp-form">
         <PasswordField
@@ -153,7 +171,7 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
             type="button"
             variant="ghost"
             data-testid="cp-cancel"
-            onClick={() => router.back()}
+            onClick={() => (onCancel ? onCancel() : router.back())}
             className="h-10 w-full rounded-xl"
           >
             {t.cancel}

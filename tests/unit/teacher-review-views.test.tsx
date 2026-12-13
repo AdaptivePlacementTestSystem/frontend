@@ -63,7 +63,7 @@ describe("Teacher Review Components (S33, S11, S34, S35)", () => {
     });
   });
 
-  describe("DiffViewer Component (C-DIFF)", () => {
+  describe("DiffViewer Component (so sánh bản sửa)", () => {
     it("renders notice when item has not been edited (original is null)", () => {
       render(
         <DiffViewer
@@ -97,8 +97,9 @@ describe("Teacher Review Components (S33, S11, S34, S35)", () => {
       render(<DiffViewer original={original} current={current} />);
 
       expect(screen.getByTestId("diff-viewer")).toBeInTheDocument();
-      expect(screen.getByText("Bản gốc (Import / AI)")).toBeInTheDocument();
+      expect(screen.getByText("Nội dung trước khi chỉnh sửa")).toBeInTheDocument();
       expect(screen.getByText("Bản GV A đã sửa")).toBeInTheDocument();
+      expect(screen.queryByText(/C-DIFF|Import \/ AI/)).not.toBeInTheDocument();
 
       // Check for [Đã đổi] badges
       const changedBadges = screen.getAllByText(/\[Đã đổi\]/i);

@@ -30,5 +30,7 @@ export function proxy(req: NextRequest) {
 
 export const config = {
   // Bỏ qua tài nguyên tĩnh, API (BFF tự xử lý) và trang lỗi công khai
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|403|404).*)"],
+  matcher: [
+    "/((?!api|_next/static|_next/image|images/|favicon\\.ico|icon\\.png|apple-icon\\.png|403|404).*)",
+  ],
 };
