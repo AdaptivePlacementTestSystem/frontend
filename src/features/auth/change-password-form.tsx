@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/api/errors";
 import { notifyError } from "@/lib/api/notify-error";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 import { vi } from "@/messages/vi";
+import { PasswordChecklist } from "./password-checklist";
 import { PasswordField } from "./password-field";
 import { newPasswordSchema } from "./password-schema";
 
@@ -54,6 +55,7 @@ export function ChangePasswordForm({
   const {
     register,
     handleSubmit,
+    control,
     reset,
     resetField,
     setFocus,
@@ -62,6 +64,7 @@ export function ChangePasswordForm({
     resolver: zodResolver(schema),
     defaultValues: { currentPassword: "", newPassword: "", confirm: "" },
   });
+  const newPasswordValue = useWatch({ control, name: "newPassword" }) ?? "";
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
     try {
@@ -124,6 +127,7 @@ export function ChangePasswordForm({
           data-testid="cp-new"
           {...register("newPassword")}
         />
+        <PasswordChecklist value={newPasswordValue} />
         <PasswordField
           id="cp-confirm"
           label={t.confirm}

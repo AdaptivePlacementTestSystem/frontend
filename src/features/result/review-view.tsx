@@ -241,31 +241,38 @@ export function ReviewView({
 
       {/* 4. Filter Buttons Bar (Stitch UI) */}
       <div
-        className="flex flex-wrap items-center gap-space-xs rounded-xl bg-surface-container-low p-1.5 sm:gap-space-sm"
+        className="flex flex-wrap items-center gap-2 rounded-2xl border border-outline-variant/30 bg-surface-container-low p-2.5 shadow-xs sm:gap-3 sm:p-3"
         data-testid="review-filter"
       >
-        {(
-          [
-            { key: "all", label: `Tất cả (${entries.length})` },
-            { key: "wrong", label: `Chỉ câu sai (${wrongCount})` },
-            { key: "vocab", label: `Từ vựng (${vocabCount})` },
-            { key: "grammar", label: `Ngữ pháp (${grammarCount})` },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setFilter(tab.key)}
-            className={cn(
-              "cursor-pointer rounded-lg px-4 py-2 font-label-tag text-label-tag transition-all",
-              filter === tab.key
-                ? "bg-primary-container text-on-primary shadow-sm"
-                : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+        <span className="inline-flex items-center gap-1.5 px-1.5 font-label-primary text-body-sm font-semibold text-on-surface">
+          <MaterialIcon name="filter_list" size={18} className="text-primary-container" />
+          {vi.review.filterLabel}
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          {(
+            [
+              { key: "all", label: `Tất cả (${entries.length})` },
+              { key: "wrong", label: `Chỉ câu sai (${wrongCount})` },
+              { key: "vocab", label: `Từ vựng (${vocabCount})` },
+              { key: "grammar", label: `Ngữ pháp (${grammarCount})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={filter === tab.key}
+              onClick={() => setFilter(tab.key)}
+              className={cn(
+                "min-h-11 cursor-pointer rounded-xl px-4 py-2.5 font-label-primary text-body-sm font-semibold transition-all sm:px-5",
+                filter === tab.key
+                  ? "bg-primary text-on-primary shadow-sm ring-2 ring-primary/25"
+                  : "bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container hover:text-on-surface",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* 5. Question Review List (Stitch UI Accordion) */}
