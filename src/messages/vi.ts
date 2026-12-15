@@ -193,6 +193,14 @@ export const vi = {
       cancel: "Hủy",
       success: "Đã đổi mật khẩu.",
     },
+    passwordChecklist: {
+      ariaLabel: "Yêu cầu đối với mật khẩu mới",
+      minLength: (min: number) => `Tối thiểu ${min} ký tự`,
+      lowercase: "Có ít nhất 1 chữ thường",
+      uppercase: "Có ít nhất 1 chữ hoa",
+      digit: "Có ít nhất 1 chữ số",
+      special: "Có ít nhất 1 ký tự đặc biệt",
+    },
   },
 
   nav: {
@@ -432,8 +440,16 @@ export const vi = {
     viewResult: "Xem kết quả",
     resumeNotice: "Đã khôi phục bài thi đang làm.",
     expired: "Đã hết thời gian làm bài.",
+    urgent: "Sắp hết giờ",
+    timeWarning: "Sắp hết giờ! Chỉ còn dưới 1 phút làm bài.",
+    advancing: "Đang chuyển sang câu tiếp theo…",
     activeExistsTitle: "Bạn đang có bài thi chưa xong",
     activeExistsBody: "Hãy tiếp tục bài đang làm. Mỗi lần chỉ được làm một bài.",
+    roundStatus: {
+      open: "Đang mở",
+      upcoming: "Sắp diễn ra",
+      closed: "Đã kết thúc",
+    },
   },
 
   result: {
@@ -454,6 +470,11 @@ export const vi = {
     duration: "Thời gian",
     pending: "Kết quả đang được xử lý…",
     noErrors: "Chưa phát hiện chủ đề yếu rõ rệt.",
+    confidenceHint: "Mức chắc chắn của kết quả xếp loại CEFR, dựa trên SE",
+    thetaHint: "Điểm năng lực ước lượng; càng cao trình độ càng cao, 0 ≈ mức trung bình",
+    seHint: "Sai số đo; càng nhỏ kết quả càng chắc chắn. Bài thi dừng khi SE < 0,45",
+    ciHint: "Khoảng mà năng lực thật của bạn gần như chắc chắn nằm trong đó",
+    historyLink: "Lịch sử thi",
   },
 
   review: {
@@ -467,6 +488,7 @@ export const vi = {
     disabledTitle: "Xem lại đáp án đang tạm đóng",
     disabledBody: "Giảng viên đã tạm tắt chức năng này. Bạn vẫn xem được kết quả tổng hợp.",
     back: "Quay lại kết quả",
+    filterLabel: "Lọc câu hỏi:",
   },
 
   history: {

@@ -44,20 +44,40 @@ interface QuestionProps {
   session: SessionMeta;
   receivedAt: number;
   onExpired: (itemCount: number) => void;
+  isFetchingNext?: boolean;
 }
 
-function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionProps) {
+function Question({
+  sessionId,
+  item,
+  session,
+  receivedAt,
+  onExpired,
+  isFetchingNext = false,
+}: QuestionProps) {
   const router = useRouter();
   const qc = useQueryClient();
   const [choice, setChoice] = useState<OptionKey | null>(null);
+  const [advancing, setAdvancing] = useState(false);
   const [shownAt] = useState(() => Date.now());
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true,
   );
   const [networkError, setNetworkError] = useState(false);
+  const submittingRef = useRef(false);
 
   const left = useCountdown(session.expiresAt, session.serverTime, receivedAt);
   const isUrgent = left !== null && left < 300; // Còn dưới 5 phút (DESIGN.md: đỏ tĩnh #DC2626, KHÔNG nhấp nháy)
+  const isAdvancing = advancing || isFetchingNext;
+
+  // Cảnh báo một lần khi thời gian còn lại lần đầu giảm xuống ≤ 60 giây.
+  const warnedLowTimeRef = useRef(false);
+  useEffect(() => {
+    if (left !== null && left > 0 && left <= 60 && !warnedLowTimeRef.current) {
+      warnedLowTimeRef.current = true;
+      toast.warning(vi.exam.timeWarning, { id: "exam-time-warning" });
+    }
+  }, [left]);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -96,10 +116,16 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
         router.replace(`/student/results/${sessionId}`);
         return;
       }
+      setAdvancing(true);
       setChoice(null);
       await qc.invalidateQueries({ queryKey: ["next-item", sessionId] });
+      setAdvancing(false);
+    },
+    onSettled: () => {
+      submittingRef.current = false;
     },
     onError: async (e) => {
+      setAdvancing(false);
       if (e instanceof ApiError && e.code === "SESSION_ITEM_MISMATCH") {
         toast.warning(errorMessage(e));
         await qc.invalidateQueries({ queryKey: ["next-item", sessionId] });
@@ -118,20 +144,39 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
     },
   });
 
-  const handleSelect = useCallback((key: OptionKey) => {
-    setChoice(key);
-    setNetworkError(false);
-  }, []);
+  const handleSelect = useCallback(
+    (key: OptionKey) => {
+      if (isAdvancing) return;
+      setChoice(key);
+      setNetworkError(false);
+    },
+    [isAdvancing],
+  );
 
   const handleSubmit = useCallback(() => {
-    if (!choice || submit.isPending || !isOnline || expired) return;
+    if (
+      !choice ||
+      submit.isPending ||
+      submittingRef.current ||
+      isAdvancing ||
+      !isOnline ||
+      expired
+    ) {
+      return;
+    }
+    submittingRef.current = true;
     submit.mutate({ itemId: item.id, response: choice });
-  }, [choice, submit, isOnline, expired, item.id]);
+  }, [choice, submit, isAdvancing, isOnline, expired, item.id]);
 
   // Phím tắt bàn phím: A-D hoặc 1-4, Enter để nộp
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        isAdvancing ||
+        e.repeat
+      ) {
         return;
       }
       const k = e.key.toUpperCase();
@@ -146,7 +191,7 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleSelect, handleSubmit]);
+  }, [handleSelect, handleSubmit, isAdvancing]);
 
   const skillName = item.skill === "VOCABULARY" ? "Từ vựng" : "Ngữ pháp";
 
@@ -212,6 +257,14 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
               <span className="font-timer-display text-timer-display font-bold tracking-wider">
                 {formatClock(left)}
               </span>
+              {isUrgent && (
+                <span
+                  data-testid="timer-urgent-label"
+                  className="font-label-primary text-label-tag font-bold whitespace-nowrap"
+                >
+                  {vi.exam.urgent}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -246,12 +299,14 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
                 data-testid={`option-${key}`}
                 data-option={key}
                 aria-checked={isSelected}
+                disabled={isAdvancing}
                 onClick={() => handleSelect(key)}
                 className={cn(
                   "group flex min-h-[58px] w-full cursor-pointer items-center justify-between rounded-[10px] px-4 py-3 text-left transition-all duration-150 sm:px-5",
                   isSelected
                     ? "border-2 border-primary bg-primary-fixed/20 shadow-sm"
                     : "border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low",
+                  isAdvancing && "cursor-not-allowed opacity-60",
                 )}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-2">
@@ -320,16 +375,21 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
             <Button
               type="button"
               data-testid="submit-answer"
-              disabled={!choice || submit.isPending || !isOnline || expired}
+              disabled={!choice || submit.isPending || isAdvancing || !isOnline || expired}
               onClick={handleSubmit}
               className={cn(
                 "flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl font-label-primary text-label-primary font-semibold shadow-sm transition-all duration-150 sm:w-[220px]",
-                choice && isOnline && !expired
+                choice && isOnline && !expired && !isAdvancing
                   ? "cursor-pointer bg-primary-container text-on-primary hover:bg-primary"
                   : "cursor-not-allowed bg-slate-200 text-slate-400",
               )}
             >
-              {submit.isPending ? (
+              {isAdvancing ? (
+                <>
+                  <MaterialIcon name="progress_activity" size={20} className="animate-spin" />
+                  <span>{vi.exam.advancing}</span>
+                </>
+              ) : submit.isPending ? (
                 <>
                   <MaterialIcon name="progress_activity" size={20} className="animate-spin" />
                   <span>Đang ghi nhận...</span>
@@ -353,6 +413,23 @@ function Question({ sessionId, item, session, receivedAt, onExpired }: QuestionP
             )}
           </div>
         </div>
+
+        {/* Next-question loading overlay sau khi nộp đáp án */}
+        {isAdvancing && !expired && (
+          <div
+            data-testid="advancing-overlay"
+            role="status"
+            aria-live="polite"
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center rounded-xl bg-surface/90 p-6 text-center shadow-lg backdrop-blur-sm"
+          >
+            <MaterialIcon
+              name="progress_activity"
+              size={32}
+              className="mb-3 animate-spin text-primary"
+            />
+            <h3 className="text-headline-md font-semibold text-on-surface">{vi.exam.advancing}</h3>
+          </div>
+        )}
 
         {/* Timeout Overlay (Stitch S04) */}
         {expired && (
@@ -471,6 +548,7 @@ export function ExamRunner({ sessionId }: { sessionId: string }) {
       session={current.session}
       receivedAt={next.dataUpdatedAt}
       onExpired={onExpired}
+      isFetchingNext={next.isFetching}
     />
   );
 }
