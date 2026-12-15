@@ -219,16 +219,28 @@ export function StudentHome({
                             Đang làm dở
                           </span>
                         ) : isOpen ? (
-                          <span className="inline-flex h-6 items-center rounded-full bg-[#ECFDF5] px-2.5 font-label-tag text-label-tag font-semibold text-[#065F46]">
-                            Đang mở
+                          <span
+                            data-testid="round-status-badge"
+                            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-100 px-3 font-label-primary text-label-tag font-bold text-emerald-800"
+                          >
+                            <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                            {vi.exam.roundStatus.open}
                           </span>
                         ) : isScheduled ? (
-                          <span className="inline-flex h-6 items-center rounded-full bg-[#F1F5F9] px-2.5 font-label-tag text-label-tag font-semibold text-[#64748B]">
-                            Chưa mở
+                          <span
+                            data-testid="round-status-badge"
+                            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-3 font-label-primary text-label-tag font-bold text-amber-800"
+                          >
+                            <span className="h-2 w-2 rounded-full bg-amber-500" />
+                            {vi.exam.roundStatus.upcoming}
                           </span>
                         ) : (
-                          <span className="inline-flex h-6 items-center rounded-full bg-[#F1F5F9] px-2.5 font-label-tag text-label-tag font-semibold text-[#64748B]">
-                            Đã đóng
+                          <span
+                            data-testid="round-status-badge"
+                            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-3 font-label-primary text-label-tag font-bold text-slate-700"
+                          >
+                            <span className="h-2 w-2 rounded-full bg-slate-500" />
+                            {vi.exam.roundStatus.closed}
                           </span>
                         )}
                         <span className="font-label-tag text-label-tag text-on-surface-variant">

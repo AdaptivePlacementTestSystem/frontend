@@ -212,14 +212,22 @@ export function ResultCard({
           <span className="font-label-tag text-label-tag font-semibold tracking-wider text-on-surface-variant uppercase">
             Kết quả kiểm tra xếp lớp CAT
           </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-secondary-container/40 px-3 py-1 font-label-tag text-label-tag font-bold text-on-secondary-container">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-teal" />
-              Độ tin cậy: {confidenceDisplay}
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-secondary-container/40 px-3 py-1 font-label-tag text-label-tag font-bold text-on-secondary-container">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-teal" />
+                Độ tin cậy: {confidenceDisplay}
+              </div>
+              <span className="text-[11px] font-medium text-on-surface-variant">
+                (dựa trên sai số chuẩn SE)
+              </span>
             </div>
-            <span className="text-[11px] font-medium text-on-surface-variant">
-              (dựa trên sai số chuẩn SE)
-            </span>
+            <p
+              data-testid="confidence-hint"
+              className="max-w-xs text-right text-[11px] leading-snug text-on-surface-variant"
+            >
+              {vi.result.confidenceHint}
+            </p>
           </div>
         </div>
 
@@ -379,6 +387,12 @@ export function ResultCard({
                   : ability.theta.toFixed(2)}
             </span>
             <span className="text-[11px] text-on-surface-variant">Thước đo logit Rasch 1PL</span>
+            <p
+              data-testid="theta-hint"
+              className="mt-1.5 text-[11px] leading-snug text-on-surface-variant"
+            >
+              {vi.result.thetaHint}
+            </p>
           </div>
           <div className="flex flex-col rounded-lg bg-surface p-3">
             <span className="text-[11px] font-semibold text-on-surface-variant uppercase">
@@ -391,6 +405,12 @@ export function ResultCard({
               {ability.standardError == null ? "Chưa có" : `± ${ability.standardError.toFixed(2)}`}
             </span>
             <span className="text-[11px] text-on-surface-variant">Độ hội tụ thuật toán</span>
+            <p
+              data-testid="se-hint"
+              className="mt-1.5 text-[11px] leading-snug text-on-surface-variant"
+            >
+              {vi.result.seHint}
+            </p>
           </div>
           <div className="flex flex-col rounded-lg bg-surface p-3">
             <span className="text-[11px] font-semibold text-on-surface-variant uppercase">
@@ -405,6 +425,12 @@ export function ResultCard({
                 : `[${ability.ci95[0].toFixed(2)} ; ${ability.ci95[1].toFixed(2)}]`}
             </span>
             <span className="text-[11px] text-on-surface-variant">Khoảng dao động tin cậy</span>
+            <p
+              data-testid="ci-hint"
+              className="mt-1.5 text-[11px] leading-snug text-on-surface-variant"
+            >
+              {vi.result.ciHint}
+            </p>
           </div>
         </div>
       </section>
@@ -601,28 +627,41 @@ export function ResultCard({
       {/* KHỐI 6: CHÂN TRANG ĐIỀU HƯỚNG */}
       {showFooter && (
         <div className="flex flex-col items-center gap-space-md pt-space-xs pb-space-2xl">
-          {onOpenReview ? (
-            <Button
-              type="button"
-              data-testid="open-review"
-              onClick={() => onOpenReview(result.sessionId)}
-              className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary-container font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-all hover:bg-primary active:scale-[0.99]"
-            >
-              <MaterialIcon name="assignment" size={20} />
-              <span>Xem giải thích chi tiết đáp án</span>
-            </Button>
-          ) : (
-            <Button
-              asChild
-              data-testid="open-review"
-              className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary-container font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-all hover:bg-primary active:scale-[0.99]"
-            >
-              <Link href={`/student/results/${result.sessionId}/review`}>
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
+            {onOpenReview ? (
+              <Button
+                type="button"
+                data-testid="open-review"
+                onClick={() => onOpenReview(result.sessionId)}
+                className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary font-label-primary text-label-primary font-semibold text-on-primary shadow-md transition-all hover:bg-primary/90 active:scale-[0.99] sm:flex-1"
+              >
                 <MaterialIcon name="assignment" size={20} />
                 <span>Xem giải thích chi tiết đáp án</span>
+              </Button>
+            ) : (
+              <Button
+                asChild
+                data-testid="open-review"
+                className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary font-label-primary text-label-primary font-semibold text-on-primary shadow-md transition-all hover:bg-primary/90 active:scale-[0.99] sm:flex-1"
+              >
+                <Link href={`/student/results/${result.sessionId}/review`}>
+                  <MaterialIcon name="assignment" size={20} />
+                  <span>Xem giải thích chi tiết đáp án</span>
+                </Link>
+              </Button>
+            )}
+            <Button
+              asChild
+              variant="outline"
+              data-testid="open-history"
+              className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-primary/40 bg-surface-container-lowest font-label-primary text-label-primary font-semibold text-primary-container shadow-xs transition-colors hover:bg-surface-container sm:w-auto sm:px-6"
+            >
+              <Link href="/student/history">
+                <MaterialIcon name="history" size={20} />
+                <span>{vi.result.historyLink}</span>
               </Link>
             </Button>
-          )}
+          </div>
 
           {showBackHome && (
             <Button
