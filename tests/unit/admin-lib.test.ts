@@ -45,6 +45,7 @@ describe("proxy-policy: kỳ thi", () => {
     [["exam-rounds", "abc-123", "publish"]],
     [["exam-rounds", "abc-123", "close"]],
     [["exam-rounds", "abc-123", "participants"]],
+    [["exam-rounds", "abc-123", "participants", "bulk"]],
     [["exam-rounds", "abc-123", "session", "current"]],
     [["exam-rounds", "abc-123", "participants", "import", "upload"]],
     [["exam-rounds", "abc-123", "participants", "import", "grid"]],
