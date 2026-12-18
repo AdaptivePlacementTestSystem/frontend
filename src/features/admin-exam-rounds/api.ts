@@ -50,6 +50,10 @@ type AddParticipantBody =
   paths["/api/v1/exam-rounds/{id}/participants"]["post"]["requestBody"]["content"]["application/json"];
 type AddedParticipant =
   paths["/api/v1/exam-rounds/{id}/participants"]["post"]["responses"][201]["content"]["application/json"];
+type AddParticipantsBulkBody =
+  paths["/api/v1/exam-rounds/{id}/participants/bulk"]["post"]["requestBody"]["content"]["application/json"];
+export type AddParticipantsBulkResult =
+  paths["/api/v1/exam-rounds/{id}/participants/bulk"]["post"]["responses"][201]["content"]["application/json"];
 type ParticipantsQuery = NonNullable<
   paths["/api/v1/exam-rounds/{id}/participants"]["get"]["parameters"]["query"]
 >;
@@ -72,6 +76,11 @@ export const listParticipants = (id: string, query: ParticipantsQuery, signal?: 
   apiRequest<Participants>(`${roundPath(id)}/participants`, { query, signal });
 export const addParticipant = (id: string, body: AddParticipantBody) =>
   apiRequest<AddedParticipant>(`${roundPath(id)}/participants`, { method: "POST", body });
+export const addParticipantsBulk = (id: string, body: AddParticipantsBulkBody) =>
+  apiRequest<AddParticipantsBulkResult>(`${roundPath(id)}/participants/bulk`, {
+    method: "POST",
+    body,
+  });
 export const removeParticipant = (id: string, studentId: string) =>
   apiRequest<
     paths["/api/v1/exam-rounds/{id}/participants/{studentId}"]["delete"]["responses"][200]["content"]["application/json"]

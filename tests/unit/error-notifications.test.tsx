@@ -69,6 +69,24 @@ describe("errorMessage: quá giới hạn", () => {
     );
     expect(errorMessage(new Error("lạ"))).toBe("Đã có lỗi xảy ra. Vui lòng thử lại.");
   });
+
+  it("giữ nguyên thông điệp cụ thể cho CONFLICT và NOT_FOUND, dùng câu chuẩn khi là thông điệp chung", () => {
+    expect(
+      errorMessage(new ApiError(409, "CONFLICT", "Không thể công bố kỳ thi đã quá thời gian đóng")),
+    ).toBe("Không thể công bố kỳ thi đã quá thời gian đóng");
+    expect(errorMessage(new ApiError(409, "CONFLICT", "Conflict"))).toBe(
+      "Thao tác không thực hiện được ở trạng thái hiện tại.",
+    );
+    expect(
+      errorMessage(new ApiError(404, "NOT_FOUND", "Không tìm thấy sinh viên với MSSV này")),
+    ).toBe("Không tìm thấy sinh viên với MSSV này");
+    expect(errorMessage(new ApiError(404, "NOT_FOUND", "Not Found"))).toBe(
+      "Không tìm thấy dữ liệu yêu cầu.",
+    );
+    expect(errorMessage(new ApiError(404, "NOT_FOUND", "Cannot GET /api/v1/unknown"))).toBe(
+      "Không tìm thấy dữ liệu yêu cầu.",
+    );
+  });
 });
 
 describe("notifyError", () => {
