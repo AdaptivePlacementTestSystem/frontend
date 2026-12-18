@@ -20,7 +20,7 @@ import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { Button } from "@/components/ui/button";
 import { notifyError } from "@/lib/api/notify-error";
 import {
-  addParticipant,
+  addParticipantsBulk,
   closeExamRound,
   getExamRound,
   listExamRounds,
@@ -28,7 +28,13 @@ import {
   publishExamRound,
   removeParticipant,
   exportParticipants,
+  type AddParticipantsBulkResult,
 } from "./api";
+import {
+  MAX_BULK_STUDENT_CODES,
+  MAX_STUDENT_CODE_LENGTH,
+  parseStudentCodes,
+} from "./parse-student-codes";
 
 const labels: Record<string, string> = {
   DRAFT: "Bản nháp",
@@ -58,6 +64,8 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
   const [addOpen, setAddOpen] = useState(false);
   const [studentCode, setStudentCode] = useState("");
   const [note, setNote] = useState("");
+  const [bulkResult, setBulkResult] = useState<AddParticipantsBulkResult | null>(null);
+  const [mountedNow] = useState(() => Date.now());
   const query = useQuery({
     queryKey: ["exam-round", roundId],
     queryFn: ({ signal }) => getExamRound(roundId, signal),
@@ -79,7 +87,16 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
   const action = useMutation({
     mutationFn: (kind: "publish" | "close") =>
       kind === "publish" ? publishExamRound(roundId) : closeExamRound(roundId),
-    onSuccess: async () => {
+    onSuccess: async (updated, kind) => {
+      if (kind === "publish") {
+        toast.success(
+          updated?.status === "OPEN" ? "Đã công bố và mở kỳ thi." : "Đã công bố kỳ thi.",
+        );
+      } else {
+        toast.success(
+          query.data?.effectiveStatus === "DRAFT" ? "Đã hủy kỳ thi nháp." : "Đã đóng kỳ thi.",
+        );
+      }
       await Promise.all([
         client.invalidateQueries({ queryKey: ["exam-round", roundId] }),
         client.invalidateQueries({ queryKey: ["exam-rounds"] }),
@@ -99,17 +116,38 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
     onError: notifyError,
   });
   const add = useMutation({
-    mutationFn: (body: { studentCode: string; note?: string }) => addParticipant(roundId, body),
-    onSuccess: async (added) => {
-      toast.success(`Đã thêm thí sinh ${added.fullName} (${added.studentCode})`);
-      setStudentCode("");
-      setNote("");
-      setAddOpen(false);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["round-participants", roundId] }),
-        client.invalidateQueries({ queryKey: ["exam-rounds"] }),
-        client.invalidateQueries({ queryKey: ["overview"] }),
-      ]);
+    mutationFn: (body: { studentCodes: string[]; note?: string }) =>
+      addParticipantsBulk(roundId, body),
+    onSuccess: async (result) => {
+      const hasSkipped = result.alreadyInRound.length > 0 || result.notFound.length > 0;
+      if (result.added.length > 0) {
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ["round-participants", roundId] }),
+          client.invalidateQueries({ queryKey: ["exam-rounds"] }),
+          client.invalidateQueries({ queryKey: ["overview"] }),
+        ]);
+      }
+      if (result.added.length > 0 && !hasSkipped) {
+        const single = result.added[0];
+        if (result.added.length === 1 && single) {
+          toast.success(`Đã thêm thí sinh ${single.fullName} (${single.studentCode})`);
+        } else {
+          toast.success(`Đã thêm ${result.added.length} thí sinh vào kỳ thi.`);
+        }
+        setStudentCode("");
+        setNote("");
+        setBulkResult(null);
+        setAddOpen(false);
+        return;
+      }
+      setBulkResult(result);
+      setStudentCode(result.notFound.join(", "));
+      if (result.added.length > 0) {
+        const skippedCount = result.alreadyInRound.length + result.notFound.length;
+        toast.success(`Đã thêm ${result.added.length} thí sinh; ${skippedCount} MSSV bị bỏ qua.`);
+      } else {
+        toast.error("Không thêm được thí sinh nào. Kiểm tra chi tiết trong hộp thoại.");
+      }
     },
     onError: notifyError,
   });
@@ -133,10 +171,26 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
   if (query.isError) return <ErrorBlock error={query.error} onRetry={() => query.refetch()} />;
   const round = query.data;
   const count = rounds.data?.find((item) => item.id === roundId)?.participantCount;
+  const parsedCodes = parseStudentCodes(studentCode);
+  const tooManyCodes = parsedCodes.length > MAX_BULK_STUDENT_CODES;
+  const overLengthCode = parsedCodes.find((code) => code.length > MAX_STUDENT_CODE_LENGTH);
+  const codesValidationError = tooManyCodes
+    ? `Tối đa ${MAX_BULK_STUDENT_CODES} MSSV mỗi lần (hiện tại ${parsedCodes.length}).`
+    : overLengthCode
+      ? `MSSV "${overLengthCode}" vượt quá ${MAX_STUDENT_CODE_LENGTH} ký tự.`
+      : null;
+  const closeAddDialog = () => {
+    if (add.isPending) return;
+    setAddOpen(false);
+    setBulkResult(null);
+  };
   const changeState = (kind: "publish" | "close") => {
+    const nowMs = Date.now();
     const message =
       kind === "publish"
-        ? "Công bố kỳ thi này?"
+        ? new Date(round.opensAt).getTime() <= nowMs && new Date(round.closesAt).getTime() > nowMs
+          ? "Thời gian mở đã qua. Công bố sẽ mở kỳ thi ngay lập tức. Tiếp tục?"
+          : "Công bố kỳ thi này?"
         : round.effectiveStatus === "DRAFT"
           ? "Hủy kỳ thi nháp này?"
           : "Đóng kỳ thi? Phiên đang làm vẫn tiếp tục đến hạn đã cấp.";
@@ -168,7 +222,10 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
               type="button"
               variant="outline"
               className="h-10 cursor-pointer gap-2 rounded-xl border-emerald-200 bg-emerald-50/70 px-4 text-sm font-medium text-emerald-700 shadow-2xs transition-all hover:border-emerald-300 hover:bg-emerald-100/80 hover:text-emerald-800 active:scale-[0.98]"
-              onClick={() => setAddOpen(true)}
+              onClick={() => {
+                setBulkResult(null);
+                setAddOpen(true);
+              }}
             >
               <UserPlus className="size-4" />
               Thêm thí sinh
@@ -208,6 +265,15 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
       </div>
       {round.effectiveStatus === "DRAFT" && count === 0 && (
         <p>Hãy thêm ít nhất một thí sinh trước khi công bố.</p>
+      )}
+      {round.effectiveStatus === "DRAFT" && new Date(round.closesAt).getTime() <= mountedNow && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-sm text-amber-800">
+          Thời gian đóng kỳ thi đã qua. Vui lòng{" "}
+          <Link href={`/admin/exam-rounds/${roundId}/edit`} className="font-semibold underline">
+            sửa kỳ thi
+          </Link>{" "}
+          để cập nhật khung thời gian trước khi công bố.
+        </p>
       )}
       {round.effectiveStatus === "DRAFT" && rounds.isError && (
         <p role="alert">
@@ -380,19 +446,17 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
           aria-modal="true"
           aria-labelledby="add-participant-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          onClick={() => {
-            if (!add.isPending) setAddOpen(false);
-          }}
+          onClick={closeAddDialog}
         >
           <div
-            className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
             onClick={(event) => event.stopPropagation()}
           >
             <button
               type="button"
               aria-label="Đóng hộp thoại"
               disabled={add.isPending}
-              onClick={() => setAddOpen(false)}
+              onClick={closeAddDialog}
               className="absolute right-4 top-4 cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
             >
               <X className="size-4" />
@@ -401,34 +465,48 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
               Thêm thí sinh vào kỳ thi
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Nhập mã số sinh viên (MSSV) đã có tài khoản trong hệ thống để bổ sung trực tiếp vào kỳ
-              thi này.
+              Nhập một hoặc nhiều MSSV đã có tài khoản trong hệ thống, ngăn cách bởi dấu phẩy (,)
+              hoặc xuống dòng. Tối đa {MAX_BULK_STUDENT_CODES} MSSV mỗi lần.
             </p>
             <form
               className="mt-4 space-y-4"
               onSubmit={(event) => {
                 event.preventDefault();
-                const code = studentCode.trim();
-                if (!code) return;
+                if (!parsedCodes.length || codesValidationError) return;
                 const trimmedNote = note.trim();
                 add.mutate({
-                  studentCode: code,
+                  studentCodes: parsedCodes,
                   ...(trimmedNote ? { note: trimmedNote } : {}),
                 });
               }}
             >
-              <label className="block text-sm font-medium text-slate-700">
-                Mã số sinh viên (MSSV) <span className="text-red-600">*</span>
-                <input
-                  required
-                  maxLength={50}
-                  autoFocus
-                  placeholder="Ví dụ: 22110001"
-                  className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-normal text-slate-900 shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  value={studentCode}
-                  onChange={(event) => setStudentCode(event.target.value)}
-                />
-              </label>
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium text-slate-700">
+                  Mã số sinh viên (MSSV) <span className="text-red-600">*</span>
+                  <textarea
+                    required
+                    rows={3}
+                    autoFocus
+                    placeholder="Ví dụ: SV001, SV002, SV003"
+                    className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-normal text-slate-900 shadow-2xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    value={studentCode}
+                    onChange={(event) => setStudentCode(event.target.value)}
+                  />
+                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>Ngăn cách nhiều MSSV bằng dấu phẩy (,).</span>
+                  {parsedCodes.length > 0 && (
+                    <span className="font-medium text-slate-700">
+                      Đã nhận diện {parsedCodes.length} MSSV
+                    </span>
+                  )}
+                </div>
+                {codesValidationError && (
+                  <p role="alert" className="text-sm text-red-600">
+                    {codesValidationError}
+                  </p>
+                )}
+              </div>
               <label className="block text-sm font-medium text-slate-700">
                 Ghi chú (không bắt buộc)
                 <input
@@ -439,18 +517,57 @@ export function ExamRoundDetailView({ roundId }: { roundId: string }) {
                   onChange={(event) => setNote(event.target.value)}
                 />
               </label>
+              {bulkResult && (
+                <div
+                  className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm"
+                  aria-live="polite"
+                >
+                  {bulkResult.added.length > 0 && (
+                    <div className="text-emerald-700">
+                      <p className="font-semibold">Đã thêm ({bulkResult.added.length}):</p>
+                      <p className="mt-0.5 text-xs">
+                        {bulkResult.added
+                          .map((item) => `${item.studentCode} (${item.fullName})`)
+                          .join(", ")}
+                      </p>
+                    </div>
+                  )}
+                  {bulkResult.alreadyInRound.length > 0 && (
+                    <div className="text-amber-700">
+                      <p className="font-semibold">
+                        Đã có trong kỳ ({bulkResult.alreadyInRound.length}):
+                      </p>
+                      <p className="mt-0.5 text-xs">
+                        {bulkResult.alreadyInRound
+                          .map((item) => `${item.studentCode} (${item.fullName})`)
+                          .join(", ")}
+                      </p>
+                    </div>
+                  )}
+                  {bulkResult.notFound.length > 0 && (
+                    <div className="text-red-600">
+                      <p className="font-semibold">
+                        Không tìm thấy MSSV ({bulkResult.notFound.length}):
+                      </p>
+                      <p className="mt-0.5 text-xs">{bulkResult.notFound.join(", ")}</p>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
                   variant="outline"
                   disabled={add.isPending}
-                  onClick={() => setAddOpen(false)}
+                  onClick={closeAddDialog}
                 >
                   Hủy
                 </Button>
                 <Button
                   type="submit"
-                  disabled={add.isPending || !studentCode.trim()}
+                  disabled={
+                    add.isPending || parsedCodes.length === 0 || Boolean(codesValidationError)
+                  }
                   className="cursor-pointer gap-1.5"
                 >
                   <UserPlus className="size-4" />

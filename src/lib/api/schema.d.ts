@@ -388,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exam-rounds/{id}/participants/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExamRoundController_addParticipantsBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exam-rounds/{id}/participants/{studentId}": {
         parameters: {
             query?: never;
@@ -4056,6 +4072,94 @@ export interface operations {
                         note: string | null;
                         /** Format: date-time */
                         addedAt: string;
+                    };
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+            /** @description Lỗi HTTP có thể xảy ra; không phải mọi trạng thái áp dụng cho mọi trường hợp. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpErrorResponse"];
+                };
+            };
+        };
+    };
+    ExamRoundController_addParticipantsBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    studentCodes: string[];
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        added: {
+                            /** Format: uuid */
+                            studentId: string;
+                            studentCode: string;
+                            fullName: string;
+                            note: string | null;
+                            /** Format: date-time */
+                            addedAt: string;
+                        }[];
+                        alreadyInRound: {
+                            studentCode: string;
+                            fullName: string;
+                        }[];
+                        notFound: string[];
                     };
                 };
             };
