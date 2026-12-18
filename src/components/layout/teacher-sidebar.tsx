@@ -106,7 +106,7 @@ export function TeacherSidebar({ user }: { user: CurrentUser }) {
     },
     {
       href: "/teacher/reports",
-      label: "Báo cáo kết quả",
+      label: vi.nav.reports,
       icon: "insights",
     },
     {

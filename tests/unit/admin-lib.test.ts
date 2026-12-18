@@ -82,7 +82,7 @@ describe("điều hướng theo vai trò", () => {
     expect(routeVerdict("/admin/dashboard", null)).toBe("login");
   });
 
-  it("Admin xem báo cáo lớp và hồ sơ sinh viên ở màn dùng chung với giảng viên (R-2)", () => {
+  it("Admin xem báo cáo thống kê và hồ sơ sinh viên ở màn dùng chung với giảng viên (R-2)", () => {
     expect(routeVerdict("/teacher/reports", "ADMIN")).toBe("allow");
     expect(routeVerdict("/teacher/students", "ADMIN")).toBe("allow");
   });
