@@ -16,7 +16,7 @@ const ALLOWED: readonly RegExp[] = [
   /^placement-profiles\/[A-Za-z0-9._-]+(\/history)?$/,
   /^reports\/(class-distribution|error-patterns|exam-rounds|export-csv|overview)$/,
   /^exam-rounds\/[A-Za-z0-9-]+\/(publish|close)$/,
-  /^exam-rounds\/[A-Za-z0-9-]+\/participants$/,
+  /^exam-rounds\/[A-Za-z0-9-]+\/participants(\/bulk)?$/,
   /^exam-rounds\/[A-Za-z0-9-]+\/participants\/[A-Za-z0-9-]+$/,
   /^exam-rounds\/[A-Za-z0-9-]+\/participants\/import\/(upload|grid|save|template)$/,
   /^exam-rounds\/[A-Za-z0-9-]+\/participants\/import\/grid\/[A-Za-z0-9-]+$/,
