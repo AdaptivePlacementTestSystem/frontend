@@ -102,4 +102,40 @@ describe("lưới danh sách thi", () => {
     await user.click(await screen.findByRole("button", { name: "Xóa lưới hết hạn" }));
     expect(await screen.findByText("Chưa có thí sinh trong lưới.")).toBeInTheDocument();
   });
+  it("hiển thị cảnh báo khi bấm Tải lên lúc chưa chọn file", async () => {
+    const user = userEvent.setup();
+    renderView();
+    await screen.findByText("Chưa có thí sinh trong lưới.");
+    const uploadButton = screen.getByRole("button", { name: "Tải lên" });
+    expect(uploadButton).toBeEnabled();
+    await user.click(uploadButton);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Vui lòng chọn file .xlsx trước khi tải lên.",
+    );
+    expect(uploadRoster).not.toHaveBeenCalled();
+  });
+  it("hiển thị gợi ý khi lưới rỗng và reset input sau khi tải lên", async () => {
+    const user = userEvent.setup();
+    renderView();
+    await screen.findByText("Chưa có thí sinh trong lưới.");
+    const saveButton = screen.getByRole("button", { name: "Lưu danh sách" });
+    expect(saveButton).toBeDisabled();
+    expect(saveButton).toHaveAttribute(
+      "title",
+      "Chọn file .xlsx và bấm Tải lên trước khi lưu danh sách.",
+    );
+    expect(
+      screen.getByText("Chọn file .xlsx và bấm Tải lên để kích hoạt nút Lưu danh sách."),
+    ).toBeInTheDocument();
+    const input = screen.getByLabelText("File Excel") as HTMLInputElement;
+    const file = new File(["data"], "roster.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    await user.upload(input, file);
+    expect(screen.getByText(/Đã chọn:/)).toHaveTextContent("roster.xlsx");
+    await user.click(screen.getByRole("button", { name: "Tải lên" }));
+    await waitFor(() => expect(uploadRoster).toHaveBeenCalledTimes(1));
+    expect(input.value).toBe("");
+    expect(screen.getByRole("button", { name: "Lưu danh sách" })).toBeEnabled();
+  });
 });

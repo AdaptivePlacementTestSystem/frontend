@@ -99,7 +99,7 @@ export function ReportsView() {
             <span>Phân tích kết quả</span>
           </div>
           <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
-            Báo cáo năng lực lớp học
+            Báo cáo thống kê kết quả thi
           </h1>
         </div>
 

@@ -28,9 +28,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${beVietnamPro.variable} ${geistMono.variable} h-full antialiased font-sans`}
     >
       <head>
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- biểu tượng Material Symbols toàn ứng dụng (App Router không có pages/_document) */}
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
         />
       </head>
       <body
