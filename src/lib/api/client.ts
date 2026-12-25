@@ -124,7 +124,15 @@ export interface DownloadResult {
   filename: string;
 }
 
-/** Tải tệp (CSV) qua BFF. */
+/** Suy ra tên file mặc định theo Content-Type khi header không có filename. */
+function fallbackFilenameForContentType(contentType: string): string {
+  const lower = contentType.toLowerCase();
+  if (lower.includes("pdf")) return "phieu-ho-so-nang-luc.pdf";
+  if (lower.includes("spreadsheetml") || lower.includes("excel")) return "du-lieu.xlsx";
+  return "bao-cao.csv";
+}
+
+/** Tải tệp nhị phân/văn bản (CSV, XLSX, PDF) qua BFF. */
 export async function apiDownload(
   path: string,
   opts: RequestOptions = {},
@@ -132,6 +140,16 @@ export async function apiDownload(
   const res = await send(`${PROXY_PREFIX}${path}`, opts);
   if (!res.ok) throw toApiError(res.status, await readBody(res));
   const disposition = res.headers.get("content-disposition") ?? "";
-  const match = /filename="?([^";]+)"?/i.exec(disposition);
-  return { blob: await res.blob(), filename: match?.[1] ?? "export.csv" };
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const asciiMatch = /filename="?([^";]+)"?/i.exec(disposition);
+  let filename = asciiMatch?.[1]?.trim();
+  if (utf8Match?.[1]) {
+    try {
+      filename = decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      // Giữ tên ASCII nếu chuỗi UTF-8 bị mã hóa sai.
+    }
+  }
+  const fallback = fallbackFilenameForContentType(res.headers.get("content-type") ?? "");
+  return { blob: await res.blob(), filename: filename || fallback };
 }

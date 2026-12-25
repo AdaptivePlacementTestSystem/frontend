@@ -79,6 +79,9 @@ export const endpoints = {
   history: (studentCode: string) =>
     `/placement-profiles/${encodeURIComponent(studentCode)}/history`,
   profile: (studentCode: string) => `/placement-profiles/${encodeURIComponent(studentCode)}`,
+  profileAdvice: (studentCode: string) =>
+    `/placement-profiles/${encodeURIComponent(studentCode)}/advice`,
+  profilePdf: (studentCode: string) => `/placement-profiles/${encodeURIComponent(studentCode)}/pdf`,
   examRounds: () => "/exam-rounds",
   examRoundsReport: () => "/reports/exam-rounds",
   examRoundsMine: () => "/exam-rounds/mine",
@@ -219,6 +222,26 @@ export const getHistory = (studentCode: string, signal?: AbortSignal) =>
 
 export const getStudentProfile = (studentCode: string, signal?: AbortSignal) =>
   apiRequest<StudentProfileView>(endpoints.profile(studentCode), { signal });
+
+export interface SendAcademicAdvicePayload {
+  subject: string;
+  message: string;
+}
+
+export type SendAcademicAdviceResponse =
+  paths["/api/v1/placement-profiles/{studentCode}/advice"]["post"]["responses"][200]["content"]["application/json"];
+
+export const sendStudentAcademicAdvice = (
+  studentCode: string,
+  payload: SendAcademicAdvicePayload,
+) =>
+  apiRequest<SendAcademicAdviceResponse>(endpoints.profileAdvice(studentCode), {
+    method: "POST",
+    body: payload,
+  });
+
+export const downloadStudentProfilePdf = (studentCode: string) =>
+  apiDownload(endpoints.profilePdf(studentCode));
 
 // ───────── Ngân hàng câu hỏi ─────────
 export const listItems = async (

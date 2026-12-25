@@ -190,6 +190,8 @@ describe("proxy-policy", () => {
     expect(isAllowedProxyPath(["exam-rounds", "round-uuid-1", "session", "current"])).toBe(true);
     expect(isAllowedProxyPath(["items", "abc", "clone"])).toBe(false);
     expect(isAllowedProxyPath(["reports", "export-csv"])).toBe(true);
+    expect(isAllowedProxyPath(["placement-profiles", "SV2026001", "advice"])).toBe(true);
+    expect(isAllowedProxyPath(["placement-profiles", "SV2026001", "pdf"])).toBe(true);
     expect(isAllowedProxyPath(["admin", "users"])).toBe(false);
     expect(isAllowedProxyPath(["items", ".."])).toBe(false);
     expect(isAllowedProxyPath(["items", "a%2Fb"])).toBe(false);

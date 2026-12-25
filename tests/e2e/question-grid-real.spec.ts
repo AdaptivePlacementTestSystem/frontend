@@ -18,7 +18,7 @@ test("Admin tải mẫu, nhập câu và thử lại sau mất kết nối khi l
   await expect(page.getByLabel("Chọn tệp .xlsx")).toBeEnabled();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Tải mẫu Excel" }).click();
-  expect((await download).suggestedFilename()).toBe("question-import-template.xlsx");
+  expect((await download).suggestedFilename()).toBe("mau-import-ngan-hang-cau-hoi.xlsx");
   await page.getByLabel("Chọn tệp .xlsx").setInputFiles(join(dir!, "questions.xlsx"));
   await expect(page.getByText("Which word is a greeting?")).toBeVisible();
   let first = true;
