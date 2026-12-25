@@ -13,7 +13,7 @@ const ALLOWED: readonly RegExp[] = [
   /^sessions\/active$/,
   /^exam-rounds(\/(mine|[A-Za-z0-9-]+(\/session\/current)?))?$/,
   /^items(\/[A-Za-z0-9-]+)?$/,
-  /^placement-profiles\/[A-Za-z0-9._-]+(\/history)?$/,
+  /^placement-profiles\/[A-Za-z0-9._-]+(\/(history|advice|pdf))?$/,
   /^reports\/(class-distribution|error-patterns|exam-rounds|export-csv|overview)$/,
   /^exam-rounds\/[A-Za-z0-9-]+\/(publish|close)$/,
   /^exam-rounds\/[A-Za-z0-9-]+\/participants(\/bulk)?$/,
