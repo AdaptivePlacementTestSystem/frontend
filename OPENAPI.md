@@ -1,6 +1,6 @@
 # OpenAPI snapshot
 
-`openapi.json` là bản sao đồng bộ với `backend/openapi.json` (`95` thao tác, khớp từng byte trên `develop`/`main`). Sinh kiểu bằng `npm run gen:api`; CI đối chiếu snapshot và kiểu đã commit (`src/lib/api/schema.d.ts`).
+`openapi.json` là bản sao của backend tại nhánh `feat/admin-export-advice-pdf` (commit `935287e`, `97` thao tác). Sinh kiểu bằng `npm run gen:api`; CI đối chiếu snapshot và kiểu đã commit. Sau khi PR backend được merge vào `develop`, đối chiếu và ghim lại SHA được duyệt.
 
 Hiện còn `30` lời gọi dùng kiểu viết tay trong `scripts/api-type-debt.json` chưa chuyển sang kiểu sinh tự động và đang được theo dõi giảm dần.
 

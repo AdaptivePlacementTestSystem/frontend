@@ -1,13 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StudentProfileView } from "@/features/reports/student-profile-view";
 import { ApiError } from "@/lib/api/errors";
 
 const api = vi.hoisted(() => ({
   getStudentProfile: vi.fn(),
+  downloadStudentProfilePdf: vi.fn(),
+  sendStudentAcademicAdvice: vi.fn(),
 }));
 vi.mock("@/lib/api/endpoints", () => api);
+const saveBlob = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/download", () => ({ saveBlob }));
 
 const mockProfile = {
   student: {
@@ -86,6 +91,9 @@ function renderView(studentId = "SV20260012") {
 describe("S14 - StudentProfileView Component", () => {
   beforeEach(() => {
     api.getStudentProfile.mockReset();
+    api.downloadStudentProfilePdf.mockReset();
+    api.sendStudentAcademicAdvice.mockReset();
+    saveBlob.mockReset();
   });
 
   it("hiển thị đầy đủ thông tin sinh viên, thẻ CEFR và bảng lịch sử thi", async () => {
@@ -188,5 +196,84 @@ describe("S14 - StudentProfileView Component", () => {
 
     expect(await screen.findByText(/Không tìm thấy sinh viên/i)).toBeInTheDocument();
     expect(screen.getByText("Quay lại tra cứu")).toBeInTheDocument();
+  });
+
+  it("bấm nút 'Xuất phiếu PDF' gọi downloadStudentProfilePdf và lưu file", async () => {
+    const user = userEvent.setup();
+    api.getStudentProfile.mockResolvedValue(mockProfile);
+    api.downloadStudentProfilePdf.mockResolvedValue({
+      blob: new Blob(["%PDF-1.3"], { type: "application/pdf" }),
+      filename: "phieu-ho-so-nang-luc-SV20260012-20261225-1900.pdf",
+    });
+
+    renderView();
+
+    const pdfBtn = await screen.findByTestId("export-profile-pdf");
+    await user.click(pdfBtn);
+
+    await waitFor(() => {
+      expect(api.downloadStudentProfilePdf).toHaveBeenCalledWith("SV20260012");
+      expect(saveBlob).toHaveBeenCalledWith(
+        expect.any(Blob),
+        "phieu-ho-so-nang-luc-SV20260012-20261225-1900.pdf",
+      );
+    });
+  });
+
+  it("bấm 'Gửi tư vấn học thuật' mở hộp thoại soạn sẵn gợi ý và gửi trực tiếp qua hệ thống", async () => {
+    const user = userEvent.setup();
+    api.getStudentProfile.mockResolvedValue(mockProfile);
+    api.sendStudentAcademicAdvice.mockResolvedValue({
+      sent: true,
+      to: "minhanh.nguyen@truong.edu.vn",
+      sentAt: "2026-12-25T12:00:00.000Z",
+    });
+
+    renderView();
+
+    const adviceBtn = await screen.findByTestId("send-advice");
+    await user.click(adviceBtn);
+
+    const subjectInput = await screen.findByTestId("advice-subject-input");
+    const messageInput = screen.getByTestId("advice-message-input");
+    expect((subjectInput as HTMLInputElement).value).toContain("B1");
+    expect((messageInput as HTMLTextAreaElement).value).toContain("Nguyễn Minh Anh");
+
+    await user.click(screen.getByTestId("advice-submit-btn"));
+
+    await waitFor(() => {
+      expect(api.sendStudentAcademicAdvice).toHaveBeenCalledWith("SV20260012", {
+        subject: (subjectInput as HTMLInputElement).value.trim(),
+        message: (messageInput as HTMLTextAreaElement).value.trim(),
+      });
+    });
+  });
+
+  it("email mẫu tư vấn định dạng topicTag qua formatTopicLabel thay vì chèn mã thô", async () => {
+    const user = userEvent.setup();
+    api.getStudentProfile.mockResolvedValue({
+      ...mockProfile,
+      latest: {
+        ...mockProfile.latest,
+        errorPatterns: [
+          {
+            topicTag: "relative_clauses",
+            skill: "GRAMMAR",
+            itemsAttempted: 4,
+            correctCount: 1,
+            accuracyRate: 0.25,
+          },
+        ],
+      },
+    });
+
+    renderView();
+
+    const adviceBtn = await screen.findByTestId("send-advice");
+    await user.click(adviceBtn);
+
+    const messageInput = (await screen.findByTestId("advice-message-input")) as HTMLTextAreaElement;
+    expect(messageInput.value).not.toContain("relative_clauses");
+    expect(messageInput.value).toContain("Mệnh đề quan hệ");
   });
 });

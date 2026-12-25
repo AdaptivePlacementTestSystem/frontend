@@ -1,14 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/layout/states";
 import { ApiError } from "@/lib/api/errors";
-import { getStudentProfile } from "@/lib/api/endpoints";
+import { downloadStudentProfilePdf, getStudentProfile } from "@/lib/api/endpoints";
+import { saveBlob } from "@/lib/download";
 import { CEFR_COLORS } from "@/lib/ui/badge-colors";
 import { ResultCard } from "@/features/result/result-card";
+import { AcademicAdviceDialog } from "@/features/reports/academic-advice-dialog";
 import { vi } from "@/messages/vi";
 
 interface StudentProfileViewProps {
@@ -20,6 +24,9 @@ export function StudentProfileView({
   studentId,
   basePath = "/teacher/students",
 }: StudentProfileViewProps) {
+  const [adviceOpen, setAdviceOpen] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
   const q = useQuery({
     queryKey: ["profile", studentId],
     queryFn: ({ signal }) => getStudentProfile(studentId, signal),
@@ -90,6 +97,25 @@ export function StudentProfileView({
     latestTheta == null ? "Chưa có" : `${latestTheta >= 0 ? "+" : ""}${latestTheta.toFixed(2)}`;
   const hasEmail = Boolean(student.email);
 
+  const handleExportPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const targetCode = student.studentCode || studentId;
+      const { blob, filename } = await downloadStudentProfilePdf(targetCode);
+      saveBlob(blob, filename);
+      toast.success(`Đã xuất phiếu hồ sơ năng lực (${filename})`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Không thể xuất phiếu PDF hồ sơ năng lực. Vui lòng thử lại.",
+      );
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-space-lg pb-space-2xl">
       {/* Top Action Bar & Navigation Breadcrumb */}
@@ -105,12 +131,14 @@ export function StudentProfileView({
 
         <div className="flex items-center gap-space-sm self-end sm:self-auto">
           <button
-            onClick={() => window.print()}
-            className="inline-flex h-10 cursor-pointer items-center gap-space-xs rounded-xl bg-surface-container-lowest px-space-md font-label-primary text-label-primary text-on-surface shadow-sm transition-colors hover:bg-surface-container-high"
+            onClick={() => void handleExportPdf()}
+            disabled={exportingPdf}
+            data-testid="export-profile-pdf"
+            className="inline-flex h-10 cursor-pointer items-center gap-space-xs rounded-xl bg-surface-container-lowest px-space-md font-label-primary text-label-primary text-on-surface shadow-sm transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-50"
             type="button"
           >
-            <MaterialIcon name="print" size={20} className="text-outline" />
-            <span>Xuất phiếu báo</span>
+            <MaterialIcon name="picture_as_pdf" size={20} className="text-primary" />
+            <span>{exportingPdf ? "Đang tạo PDF..." : "Xuất phiếu PDF"}</span>
           </button>
           <button
             className="inline-flex h-10 cursor-pointer items-center gap-space-xs rounded-xl bg-primary-container px-space-md font-label-primary text-label-primary font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
@@ -119,13 +147,11 @@ export function StudentProfileView({
             disabled={!hasEmail}
             title={
               hasEmail
-                ? "Mở email soạn thư tư vấn học thuật cho sinh viên"
+                ? "Soạn và gửi email tư vấn học thuật trực tiếp trong hệ thống"
                 : "Sinh viên chưa có email nên không thể gửi tư vấn học thuật."
             }
             onClick={() => {
-              if (hasEmail && student.email) {
-                window.location.href = `mailto:${student.email}?subject=Tư vấn học thuật bài thi CAT`;
-              }
+              if (hasEmail) setAdviceOpen(true);
             }}
           >
             <MaterialIcon name="mail" size={20} className="text-on-primary" />
@@ -133,6 +159,15 @@ export function StudentProfileView({
           </button>
         </div>
       </div>
+
+      {hasEmail && (
+        <AcademicAdviceDialog
+          open={adviceOpen}
+          onOpenChange={setAdviceOpen}
+          student={student}
+          latest={latest}
+        />
+      )}
 
       {/* Student Profile Header Card (chỉ hiển thị dữ liệu thật từ DB) */}
       <div className="flex flex-col items-start justify-between gap-space-lg rounded-xl bg-surface-container-lowest p-space-lg shadow-sm lg:flex-row lg:items-center">
