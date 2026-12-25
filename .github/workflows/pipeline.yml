@@ -1,4 +1,4 @@
-# Pipeline CI/CD frontend — CHƯA CHẠY THỬ trên GitHub. Kiểm bằng `actionlint`, thử trên nhánh chore/ci-* trước khi bật required.
+# Pipeline CI/CD frontend — đang hoạt động trên GitHub Actions (develop & main).
 # Chặng: 1 build → 2 lint/static → 3 test (unit + E2E Playwright) → 4 bảo mật → 5 đóng gói Docker (GHCR) → 6 deploy staging (+ smoke test trong deploy.sh).
 name: pipeline
 

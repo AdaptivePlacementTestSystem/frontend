@@ -1,4 +1,4 @@
-# CodeQL — phân tích tĩnh bảo mật. CHƯA CHẠY THỬ.
+# CodeQL — phân tích tĩnh bảo mật (đang hoạt động trên GitHub Actions).
 name: codeql
 on:
   pull_request:
