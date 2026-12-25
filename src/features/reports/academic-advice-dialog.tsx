@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { sendStudentAcademicAdvice } from "@/lib/api/endpoints";
 import type { SessionResult } from "@/lib/api/types";
+import { formatTopicLabel } from "@/lib/ui/topic-labels";
 import { vi } from "@/messages/vi";
 
 interface AcademicAdviceDialogProps {
@@ -65,7 +66,7 @@ function buildDefaultMessage(
 
   const weakTopics = (latest.errorPatterns ?? [])
     .slice(0, 3)
-    .map((e) => e.topicTag)
+    .map((e) => formatTopicLabel(e.topicTag))
     .filter(Boolean);
 
   return [

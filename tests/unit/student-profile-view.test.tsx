@@ -248,4 +248,32 @@ describe("S14 - StudentProfileView Component", () => {
       });
     });
   });
+
+  it("email mẫu tư vấn định dạng topicTag qua formatTopicLabel thay vì chèn mã thô", async () => {
+    const user = userEvent.setup();
+    api.getStudentProfile.mockResolvedValue({
+      ...mockProfile,
+      latest: {
+        ...mockProfile.latest,
+        errorPatterns: [
+          {
+            topicTag: "relative_clauses",
+            skill: "GRAMMAR",
+            itemsAttempted: 4,
+            correctCount: 1,
+            accuracyRate: 0.25,
+          },
+        ],
+      },
+    });
+
+    renderView();
+
+    const adviceBtn = await screen.findByTestId("send-advice");
+    await user.click(adviceBtn);
+
+    const messageInput = (await screen.findByTestId("advice-message-input")) as HTMLTextAreaElement;
+    expect(messageInput.value).not.toContain("relative_clauses");
+    expect(messageInput.value).toContain("Mệnh đề quan hệ");
+  });
 });
