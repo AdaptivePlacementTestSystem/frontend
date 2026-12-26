@@ -7,7 +7,7 @@ export const PASSWORD_CHAR_REGEX = {
   lowercase: /[a-z]/,
   uppercase: /[A-Z]/,
   digit: /\d/,
-  special: /[^A-Za-z0-9]/,
+  special: /[-#!$@£%^&*()_+|~=`{}\[\]:";'<>?,./\\ ]/,
 } as const;
 
 /**

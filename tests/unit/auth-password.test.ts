@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/env", () => ({ env: { API_BASE_URL: "http://api.test/api/v1" } }));
 
 import { POST as changePassword } from "@/app/api/auth/change-password/route";
+import { POST as forgotPassword } from "@/app/api/auth/forgot-password/route";
+import { POST as login } from "@/app/api/auth/login/route";
 import { POST as resetPassword } from "@/app/api/auth/reset-password/route";
 import { newPasswordSchema } from "@/features/auth/password-schema";
+import { resolveClientIp } from "@/lib/api/bff-upstream";
 
 const cookie = { cookie: "apt_token=tok123", "content-type": "application/json" };
 
@@ -116,6 +119,123 @@ describe("BFF đổi mật khẩu: phân biệt các loại lỗi của backend"
 
     expect(status).toBe(502);
     expect(body.code).toBe("UNKNOWN");
+  });
+
+  it("token hết hạn/không hợp lệ (401): trả 401 UNAUTHENTICATED và xóa cookie apt_token", async () => {
+    fetchMock.mockResolvedValue(upstream(401, { message: "Unauthorized" }));
+
+    const res = await changePassword(
+      new NextRequest("http://localhost/api/auth/change-password", {
+        method: "POST",
+        headers: cookie,
+        body: JSON.stringify({ currentPassword: "Cur#rent1x", newPassword: "New#Pass-1x" }),
+      }),
+    );
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get("set-cookie")).toContain("apt_token=;");
+    expect(await res.json()).toMatchObject({ code: "UNAUTHENTICATED" });
+  });
+});
+
+describe("resolveClientIp & IP forwarding trên các Auth BFF route", () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("ưu tiên cf-connecting-ip, tới x-real-ip, rồi phần tử CUỐI của x-forwarded-for và bỏ qua IP không hợp lệ", () => {
+    expect(
+      resolveClientIp(
+        new Request("http://localhost", {
+          headers: {
+            "cf-connecting-ip": "203.0.113.10",
+            "x-real-ip": "198.51.100.2",
+            "x-forwarded-for": "1.2.3.4, 198.51.100.99",
+          },
+        }),
+      ),
+    ).toBe("203.0.113.10");
+
+    expect(
+      resolveClientIp(
+        new Request("http://localhost", {
+          headers: {
+            "cf-connecting-ip": "not-an-ip",
+            "x-real-ip": "198.51.100.2",
+            "x-forwarded-for": "1.2.3.4, 198.51.100.99",
+          },
+        }),
+      ),
+    ).toBe("198.51.100.2");
+
+    expect(
+      resolveClientIp(
+        new Request("http://localhost", {
+          headers: { "x-forwarded-for": "9.9.9.9, 198.51.100.55" },
+        }),
+      ),
+    ).toBe("198.51.100.55");
+
+    expect(
+      resolveClientIp(
+        new Request("http://localhost", {
+          headers: { "x-forwarded-for": "1.2.3.4, bad-ip" },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("chuyển tiếp x-forwarded-for tin cậy tới backend trên login, forgot-password, reset-password và change-password", async () => {
+    fetchMock.mockResolvedValue(upstream(401, { message: "bad" }));
+    await login(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "8.8.8.8, 203.0.113.7" },
+        body: JSON.stringify({ email: "a@e.com", password: "x" }),
+      }),
+    );
+    expect(
+      (fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>)["x-forwarded-for"],
+    ).toBe("203.0.113.7");
+
+    fetchMock.mockResolvedValue(new Response(null, { status: 202 }));
+    await forgotPassword(
+      new Request("http://localhost/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.8" },
+        body: JSON.stringify({ email: "a@e.com" }),
+      }),
+    );
+    expect(
+      (fetchMock.mock.calls[1]?.[1]?.headers as Record<string, string>)["x-forwarded-for"],
+    ).toBe("203.0.113.8");
+
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await resetPassword(
+      new Request("http://localhost/api/auth/reset-password", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.9" },
+        body: JSON.stringify({ email: "a@e.com", otp: "123456", newPassword: "Abcdef1!" }),
+      }),
+    );
+    expect(
+      (fetchMock.mock.calls[2]?.[1]?.headers as Record<string, string>)["x-forwarded-for"],
+    ).toBe("203.0.113.9");
+
+    fetchMock.mockResolvedValue(upstream(200, { accessToken: "new.jwt" }));
+    await changePassword(
+      new NextRequest("http://localhost/api/auth/change-password", {
+        method: "POST",
+        headers: { ...cookie, "x-real-ip": "203.0.113.11" },
+        body: JSON.stringify({ currentPassword: "Cur#rent1x", newPassword: "New#Pass-1x" }),
+      }),
+    );
+    expect(
+      (fetchMock.mock.calls[3]?.[1]?.headers as Record<string, string>)["x-forwarded-for"],
+    ).toBe("203.0.113.11");
   });
 });
 

@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { DiffViewer } from "@/components/review/diff-viewer";
 import { TasksTabs } from "@/components/review/tasks-tabs";
 import { DueBadge } from "@/components/review/due-badge";
-import { SoftFlags } from "@/components/review/soft-flags";
+import { extractDisplaySoftFlags, SoftFlags } from "@/components/review/soft-flags";
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
@@ -60,6 +60,37 @@ describe("Teacher Review Components (S33, S11, S34, S35)", () => {
       expect(screen.getByTestId("review-flags")).toBeInTheDocument();
       expect(screen.getByText(/Gần giống một câu trong ngân hàng/i)).toBeInTheDocument();
       expect(screen.getByText(/Mã câu nghi trùng/i)).toBeInTheDocument();
+    });
+
+    it("extractDisplaySoftFlags filters PASS, HARD, and INDEPENDENT_ANSWER_CHECKED while keeping SOFT/WARNING", () => {
+      const flags = [
+        { level: "PASS", reasonCodes: ["INDEPENDENT_ANSWER_CHECKED"] },
+        { level: "HARD", reasonCodes: ["DUPLICATE_EXACT"], suspectedDuplicateId: "dup-hard" },
+        {
+          level: "SOFT",
+          reasonCodes: ["INDEPENDENT_ANSWER_CHECKED", "WORD_COUNT_OUT_OF_RANGE"],
+        },
+        {
+          level: "WARNING",
+          reasonCodes: ["DUPLICATE_SUSPECTED", "WORD_COUNT_OUT_OF_RANGE"],
+          suspectedDuplicateId: "dup-soft",
+        },
+      ];
+
+      expect(extractDisplaySoftFlags(flags)).toEqual([
+        { code: "WORD_COUNT_OUT_OF_RANGE", suspectedDuplicateId: undefined },
+        { code: "DUPLICATE_SUSPECTED", suspectedDuplicateId: "dup-soft" },
+      ]);
+
+      const { container } = render(
+        <SoftFlags
+          flags={[
+            { level: "PASS", reasonCodes: ["INDEPENDENT_ANSWER_CHECKED"] },
+            { level: "HARD", reasonCodes: ["DUPLICATE_EXACT"] },
+          ]}
+        />,
+      );
+      expect(container).toBeEmptyDOMElement();
     });
   });
 

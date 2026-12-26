@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { homeFor } from "@/lib/auth/roles";
 import { toCurrentUser } from "@/lib/auth/user";
@@ -142,6 +143,26 @@ describe("requireUser — server guard", () => {
     await expect(requireUser("student")).rejects.toThrow("NEXT_REDIRECT:/login");
     expect(mockRedirect).toHaveBeenCalledWith("/login");
   });
+
+  it("redirects to /api/auth/session-expired when cookie exists but /auth/me returns 401", async () => {
+    const { requireUser } = await import("@/lib/auth/session");
+    mockCookiesGet.mockReturnValue({ value: "revoked-token" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+
+    await expect(requireUser("student")).rejects.toThrow("NEXT_REDIRECT:/api/auth/session-expired");
+    expect(mockRedirect).toHaveBeenCalledWith("/api/auth/session-expired");
+  });
+
+  it("throws availability error instead of redirecting when /auth/me returns 500", async () => {
+    const { requireUser } = await import("@/lib/auth/session");
+    mockCookiesGet.mockReturnValue({ value: "valid-token" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+
+    await expect(requireUser("student")).rejects.toThrow(
+      "Không thể kết nối máy chủ xác thực. Vui lòng thử lại.",
+    );
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
 });
 
 describe("RootRedirectPage", () => {
@@ -211,5 +232,90 @@ describe("RootRedirectPage", () => {
 
     await expect(RootRedirectPage()).rejects.toThrow("NEXT_REDIRECT:/login");
     expect(mockRedirect).toHaveBeenCalledWith("/login");
+  });
+
+  it("redirects to /api/auth/session-expired when cookie is present but /auth/me returns 401", async () => {
+    const { default: RootRedirectPage } = await import("@/app/page");
+    mockCookiesGet.mockReturnValue({ value: "revoked-token" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+
+    await expect(RootRedirectPage()).rejects.toThrow("NEXT_REDIRECT:/api/auth/session-expired");
+    expect(mockRedirect).toHaveBeenCalledWith("/api/auth/session-expired");
+  });
+
+  it("throws availability error on 503/network error in RootRedirectPage", async () => {
+    const { default: RootRedirectPage } = await import("@/app/page");
+    mockCookiesGet.mockReturnValue({ value: "valid-token" });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("ECONNREFUSED")));
+
+    await expect(RootRedirectPage()).rejects.toThrow(
+      "Không thể kết nối máy chủ xác thực. Vui lòng thử lại.",
+    );
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/auth/session-expired", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("redirects to /login?reason=expired when cookie is missing", async () => {
+    const { GET } = await import("@/app/api/auth/session-expired/route");
+    const res = await GET(new NextRequest("http://localhost/api/auth/session-expired"));
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost/login?reason=expired");
+  });
+
+  it("keeps cookie and redirects home when /auth/me returns 200 (CSRF protection)", async () => {
+    const { GET } = await import("@/app/api/auth/session-expired/route");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ sub: "u1", email: "sv@example.com", role: "STUDENT" }), {
+          status: 200,
+        }),
+      ),
+    );
+    const res = await GET(
+      new NextRequest("http://localhost/api/auth/session-expired", {
+        headers: { cookie: "apt_token=valid-tok" },
+      }),
+    );
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost/student/dashboard");
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("deletes apt_token cookie and redirects to /login?reason=expired on 401", async () => {
+    const { GET } = await import("@/app/api/auth/session-expired/route");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+
+    const res = await GET(
+      new NextRequest("http://localhost/api/auth/session-expired", {
+        headers: { cookie: "apt_token=revoked-tok" },
+      }),
+    );
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost/login?reason=expired");
+    expect(res.headers.get("set-cookie")).toContain("apt_token=;");
+  });
+
+  it("keeps cookie and returns 503 when /auth/me returns 500 or fails", async () => {
+    const { GET } = await import("@/app/api/auth/session-expired/route");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+
+    const res = await GET(
+      new NextRequest("http://localhost/api/auth/session-expired", {
+        headers: { cookie: "apt_token=valid-tok" },
+      }),
+    );
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(await res.json()).toMatchObject({ code: "NETWORK" });
   });
 });

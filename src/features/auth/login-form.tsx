@@ -31,7 +31,7 @@ export function safeNext(next: string | undefined): string | null {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : null;
 }
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, reason }: { next?: string; reason?: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -77,6 +77,17 @@ export function LoginForm({ next }: { next?: string }) {
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{vi.login.title}</h1>
         <p className="mt-1.5 text-[13px] text-muted-foreground">{vi.login.subtitle}</p>
       </div>
+
+      {reason === "expired" && (
+        <div
+          role="status"
+          data-testid="login-expired-banner"
+          className="mb-4 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[13px] font-medium text-amber-900"
+        >
+          <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
+          <span>Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</span>
+        </div>
+      )}
 
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="login-form">
         <div className="space-y-1.5">
