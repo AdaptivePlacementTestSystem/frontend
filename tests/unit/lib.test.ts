@@ -223,9 +223,11 @@ describe("auth", () => {
     expect(routeVerdict("/teacher/tasks/reviews", "ADMIN")).toBe("forbidden");
     expect(routeVerdict("/teacher/reports", "ADMIN")).toBe("allow");
     expect(routeVerdict("/", "TEACHER")).toBe("redirect-home");
+    expect(routeVerdict("/", "ADMIN")).toBe("redirect-home");
     expect(routeVerdict("/student/dashboard", "STUDENT")).toBe("allow");
     expect(routeVerdict("/student/exams/1/take", "STUDENT")).toBe("allow");
-    expect(routeVerdict("/student/history", "TEACHER")).toBe("redirect-home");
+    expect(routeVerdict("/student/history", "TEACHER")).toBe("forbidden");
+    expect(routeVerdict("/student/dashboard", "ADMIN")).toBe("forbidden");
     expect(homeFor("ADMIN")).toBe("/admin/dashboard");
     expect(homeFor("TEACHER")).toBe("/teacher/items");
     expect(homeFor("STUDENT")).toBe("/student/dashboard");

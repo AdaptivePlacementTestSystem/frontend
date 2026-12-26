@@ -2610,6 +2610,10 @@ export interface operations {
                                 id: string;
                                 fullName: string;
                             } | null;
+                            /** Format: date-time */
+                            firstDueAt: string | null;
+                            /** Format: date-time */
+                            secondDueAt: string | null;
                             jobs: {
                                 kind: string;
                                 status: string;

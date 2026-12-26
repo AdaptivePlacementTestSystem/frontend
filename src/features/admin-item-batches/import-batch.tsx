@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Download, FileSpreadsheet, Save, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { apiDownload, apiRequest, apiUpload } from "@/lib/api/client";
 import type { paths } from "@/lib/api/schema";
 
@@ -91,8 +92,10 @@ export function ImportBatch() {
         timeoutMs: 60000,
       });
       const ids = result.batchIds ?? [result.batchId];
-      if (ids.length === 1) router.push(`/admin/item-batches/${result.batchId}`);
-      else {
+      if (ids.length === 1) {
+        toast.success("Đã tạo lô câu hỏi.");
+        router.push(`/admin/item-batches/${result.batchId}`);
+      } else {
         setGrid({ rows: [], operationId: null });
         setCreated(ids);
       }

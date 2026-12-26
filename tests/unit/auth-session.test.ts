@@ -163,6 +163,28 @@ describe("requireUser — server guard", () => {
     );
     expect(mockRedirect).not.toHaveBeenCalled();
   });
+
+  it("redirects ADMIN/TEACHER to /403 when accessing student audience (AUTH_014)", async () => {
+    const { requireUser } = await import("@/lib/auth/session");
+    mockCookiesGet.mockReturnValue({ value: "valid-token" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            sub: "u-admin",
+            email: "admin@example.com",
+            role: "ADMIN",
+            mustChangePassword: false,
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+
+    await expect(requireUser("student")).rejects.toThrow("NEXT_REDIRECT:/403");
+    expect(mockRedirect).toHaveBeenCalledWith("/403");
+  });
 });
 
 describe("RootRedirectPage", () => {
