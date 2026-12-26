@@ -55,11 +55,12 @@ async function handle(req: NextRequest, ctx: RouteContext<"/api/proxy/[...path]"
   const token = req.cookies.get(TOKEN_COOKIE)?.value;
   if (!token) return error(401, "UNAUTHENTICATED", "Chưa đăng nhập.");
 
+  const joinedPath = path.join("/");
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const isUpload =
-    path.join("/") === "users/import/upload" ||
-    path.join("/") === "item-batches/import/upload" ||
-    /^exam-rounds\/[A-Za-z0-9-]+\/participants\/import\/upload$/.test(path.join("/"));
+    joinedPath === "users/import/upload" ||
+    joinedPath === "item-batches/import/upload" ||
+    /^exam-rounds\/[A-Za-z0-9-]+\/participants\/import\/upload$/.test(joinedPath);
   if (
     isUpload &&
     req.method === "POST" &&
@@ -73,22 +74,25 @@ async function handle(req: NextRequest, ctx: RouteContext<"/api/proxy/[...path]"
   };
   if (hasBody) headers["content-type"] = req.headers.get("content-type") ?? "application/json";
 
+  const upstreamTimeoutMs =
+    joinedPath === "item-batches/generate" ||
+    (req.method === "POST" &&
+      /^item-batches\/[A-Za-z0-9-]+\/(final-check|retry-checks)$/.test(joinedPath))
+      ? 105_000
+      : joinedPath === "item-batches/import/save"
+        ? 60_000
+        : UPSTREAM_TIMEOUT_MS;
+
   let upstream: Response;
   try {
-    upstream = await fetch(`${env.API_BASE_URL}/${path.join("/")}${req.nextUrl.search}`, {
+    upstream = await fetch(`${env.API_BASE_URL}/${joinedPath}${req.nextUrl.search}`, {
       method: req.method,
       headers,
       // multipart (tải file import) là nhị phân: chuyển nguyên byte, không đọc như văn bản
       body: hasBody ? await readBody(req) : undefined,
       cache: "no-store",
       redirect: "manual",
-      signal: AbortSignal.timeout(
-        path.join("/") === "item-batches/generate"
-          ? 105_000
-          : path.join("/") === "item-batches/import/save"
-            ? 60_000
-            : UPSTREAM_TIMEOUT_MS,
-      ),
+      signal: AbortSignal.timeout(upstreamTimeoutMs),
     });
   } catch (e) {
     if (e instanceof UploadTooLargeError)
