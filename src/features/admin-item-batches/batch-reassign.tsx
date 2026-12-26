@@ -7,6 +7,10 @@ import type { paths } from "@/lib/api/schema";
 type Teachers = paths["/api/v1/teachers"]["get"]["responses"][200]["content"]["application/json"];
 type Teacher = Teachers["items"][number];
 
+function teacherOptionLabel(teacher: Teacher): string {
+  return teacher.email ? `${teacher.fullName} (${teacher.email})` : teacher.fullName;
+}
+
 export function BatchReassign({
   batchId,
   confirmerId,
@@ -125,7 +129,7 @@ export function BatchReassign({
                 <option value="">Chọn giảng viên</option>
                 {teachers.map((teacher) => (
                   <option key={teacher.id} value={teacher.id}>
-                    {teacher.fullName}
+                    {teacherOptionLabel(teacher)}
                   </option>
                 ))}
               </select>
@@ -145,7 +149,7 @@ export function BatchReassign({
                   )
                   .map((teacher) => (
                     <option key={teacher.id} value={teacher.id}>
-                      {teacher.fullName}
+                      {teacherOptionLabel(teacher)}
                     </option>
                   ))}
               </select>
@@ -189,7 +193,7 @@ export function BatchReassign({
                 .filter((teacher) => teacher.isActive && teacher.id !== confirmerId)
                 .map((teacher) => (
                   <option key={teacher.id} value={teacher.id}>
-                    {teacher.fullName}
+                    {teacherOptionLabel(teacher)}
                   </option>
                 ))}
             </select>
