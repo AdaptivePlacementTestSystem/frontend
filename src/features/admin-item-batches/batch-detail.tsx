@@ -77,9 +77,10 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
   const checkJob = batch.jobs?.find((job) => job.kind === "CHECK");
   const generationJob = batch.jobs?.find((job) => job.kind === "GENERATE");
   const counts = new Map(statusCounts.map((entry) => [entry.status, entry.count]));
-  async function action(path: string, body?: unknown) {
+  async function action(path: string, body?: unknown): Promise<boolean> {
     setActionBusy(true);
     setActionError("");
+    const longRunning = path.endsWith("/final-check") || path.endsWith("/retry-checks");
     try {
       await apiRequest<
         paths[
@@ -89,10 +90,12 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
           | "/api/v1/item-batches/{id}/retry-generation"
           | "/api/v1/item-batches/{id}/retry-checks"
           | "/api/v1/item-batches/{id}/items/{itemId}/flag-decision"]["post"]["responses"][201]["content"]["application/json"]
-      >(path, { method: "POST", body });
+      >(path, { method: "POST", body, ...(longRunning ? { timeoutMs: 110_000 } : {}) });
       await q.refetch();
+      return true;
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Không thể thực hiện thao tác");
+      return false;
     } finally {
       setActionBusy(false);
     }
@@ -261,9 +264,11 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
                       if (window.confirm("Hủy các câu còn chờ duyệt trong lô?")) {
                         void action(`/item-batches/${batchId}/cancel-pending`, {
                           reason: cancelReason.trim(),
-                        }).then(() => {
-                          setCancelReason("");
-                          setActiveModal(null);
+                        }).then((ok) => {
+                          if (ok) {
+                            setCancelReason("");
+                            setActiveModal(null);
+                          }
                         });
                       }
                     }}

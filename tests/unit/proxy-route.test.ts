@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ env: { API_BASE_URL: "http://api.test/api/v1" } }));
 
-import { PATCH, POST } from "@/app/api/proxy/[...path]/route";
+import { GET, PATCH, POST } from "@/app/api/proxy/[...path]/route";
 
 const ctx = (...path: string[]) => ({ params: Promise.resolve({ path }) }) as never;
 const withToken = { cookie: "apt_token=tok123" };
@@ -123,5 +123,36 @@ describe("BFF proxy: thân yêu cầu", () => {
 
     expect(res.status).toBe(401);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("ADM-H1: mở rộng timeout 105s chỉ cho POST final-check và retry-checks, GET giữ 15s", async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
+
+    await POST(
+      new NextRequest("http://localhost/api/proxy/item-batches/batch-1/final-check", {
+        method: "POST",
+        headers: withToken,
+      }),
+      ctx("item-batches", "batch-1", "final-check"),
+    );
+    await POST(
+      new NextRequest("http://localhost/api/proxy/item-batches/batch-1/retry-checks", {
+        method: "POST",
+        headers: withToken,
+      }),
+      ctx("item-batches", "batch-1", "retry-checks"),
+    );
+    await GET(
+      new NextRequest("http://localhost/api/proxy/item-batches/batch-1/final-check", {
+        method: "GET",
+        headers: withToken,
+      }),
+      ctx("item-batches", "batch-1", "final-check"),
+    );
+
+    expect(timeoutSpy).toHaveBeenNthCalledWith(1, 105_000);
+    expect(timeoutSpy).toHaveBeenNthCalledWith(2, 105_000);
+    expect(timeoutSpy).toHaveBeenNthCalledWith(3, 15_000);
+    timeoutSpy.mockRestore();
   });
 });

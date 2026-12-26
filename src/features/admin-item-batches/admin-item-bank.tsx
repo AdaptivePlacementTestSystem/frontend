@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Eye, X } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
@@ -38,16 +38,7 @@ export function AdminItemBank() {
       }),
   });
 
-  const items = useMemo(() => {
-    const raw: BankItem[] = Array.isArray(q.data) ? q.data : (q.data?.data ?? []);
-    const term = search.trim().toLocaleLowerCase("vi");
-    return raw.filter(
-      (item) =>
-        (!term || `${item.content} ${item.id}`.toLocaleLowerCase("vi").includes(term)) &&
-        (!skill || item.skill === skill) &&
-        (!cefr || item.cefrTarget === cefr),
-    );
-  }, [q.data, search, skill, cefr]);
+  const items: BankItem[] = Array.isArray(q.data) ? q.data : (q.data?.data ?? []);
 
   const total = Array.isArray(q.data) ? items.length : (q.data?.total ?? items.length);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
