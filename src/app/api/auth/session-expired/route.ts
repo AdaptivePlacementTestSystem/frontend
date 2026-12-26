@@ -5,6 +5,17 @@ import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
+function relativeRedirect(path: string): NextResponse {
+  const location = path.startsWith("/") && !path.startsWith("//") ? path : "/login";
+  return new NextResponse(null, {
+    status: 307,
+    headers: {
+      location,
+      "cache-control": "no-store",
+    },
+  });
+}
+
 /**
  * Xác thực lại cookie trước khi xóa khi Server Component gặp 401 (chống Forced Logout CSRF
  * và tránh vòng lặp redirect vô hạn khi JWT còn hạn trên cookie nhưng đã bị thu hồi phía server).
@@ -12,7 +23,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(TOKEN_COOKIE)?.value;
   if (!token) {
-    return NextResponse.redirect(new URL("/login?reason=expired", req.url));
+    return relativeRedirect("/login?reason=expired");
   }
 
   try {
@@ -24,11 +35,11 @@ export async function GET(req: NextRequest) {
 
     if (res.ok) {
       const user = toCurrentUser(await res.json().catch(() => null));
-      return NextResponse.redirect(new URL(homeFor(user?.role), req.url));
+      return relativeRedirect(homeFor(user?.role));
     }
 
     if (res.status === 401) {
-      const response = NextResponse.redirect(new URL("/login?reason=expired", req.url));
+      const response = relativeRedirect("/login?reason=expired");
       response.cookies.delete({ name: TOKEN_COOKIE, path: "/" });
       return response;
     }
