@@ -61,4 +61,34 @@ describe("giao lại câu chưa duyệt", () => {
     ).toBeInTheDocument();
     expect(saved).not.toHaveBeenCalled();
   });
+
+  it("ADM_025: hiển thị kèm email trong dropdown để phân biệt giảng viên trùng tên", async () => {
+    request.mockReset();
+    request.mockResolvedValue({
+      total: 2,
+      items: [
+        {
+          id: "a",
+          fullName: "Nguyễn Văn B",
+          email: "teacher1@example.test",
+          role: "TEACHER",
+          isActive: true,
+        },
+        {
+          id: "c",
+          fullName: "Nguyễn Văn B",
+          email: "teacher2@example.test",
+          role: "TEACHER",
+          isActive: true,
+        },
+      ],
+    });
+    render(<BatchReassign batchId="batch" confirmerId="b" onSaved={vi.fn()} />);
+    expect(
+      await screen.findAllByRole("option", { name: "Nguyễn Văn B (teacher1@example.test)" }),
+    ).toHaveLength(3);
+    expect(
+      screen.getAllByRole("option", { name: "Nguyễn Văn B (teacher2@example.test)" }),
+    ).toHaveLength(3);
+  });
 });
