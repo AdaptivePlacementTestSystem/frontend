@@ -287,7 +287,8 @@ describe("GET /api/auth/session-expired", () => {
     const res = await GET(new NextRequest("http://localhost/api/auth/session-expired"));
 
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toBe("http://localhost/login?reason=expired");
+    expect(res.headers.get("location")).toBe("/login?reason=expired");
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   it("keeps cookie and redirects home when /auth/me returns 200 (CSRF protection)", async () => {
@@ -307,8 +308,9 @@ describe("GET /api/auth/session-expired", () => {
     );
 
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toBe("http://localhost/student/dashboard");
+    expect(res.headers.get("location")).toBe("/student/dashboard");
     expect(res.headers.get("set-cookie")).toBeNull();
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   it("deletes apt_token cookie and redirects to /login?reason=expired on 401", async () => {
@@ -322,8 +324,75 @@ describe("GET /api/auth/session-expired", () => {
     );
 
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toBe("http://localhost/login?reason=expired");
+    expect(res.headers.get("location")).toBe("/login?reason=expired");
     expect(res.headers.get("set-cookie")).toContain("apt_token=;");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("emits relative Location when standalone server sees internal HOSTNAME=0.0.0.0 behind proxy", async () => {
+    const { GET } = await import("@/app/api/auth/session-expired/route");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+
+    const res = await GET(
+      new NextRequest("https://0.0.0.0:3000/api/auth/session-expired", {
+        headers: {
+          cookie: "apt_token=revoked-tok",
+          "x-forwarded-host": "staging.adaptiveplacementtest.id.vn",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("/login?reason=expired");
+    expect(res.headers.get("location")).not.toContain("0.0.0.0");
+    expect(res.headers.get("set-cookie")).toContain("apt_token=;");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("ignores spoofed x-forwarded-host and always returns a relative Location (no open redirect)", async () => {
+    const { GET } = await import("@/app/api/auth/session-expired/route");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+
+    const res = await GET(
+      new NextRequest("https://0.0.0.0:3000/api/auth/session-expired", {
+        headers: {
+          cookie: "apt_token=revoked-tok",
+          "x-forwarded-host": "evil.example",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("/login?reason=expired");
+    expect(res.headers.get("location")).not.toContain("evil.example");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("emits relative home Location for valid token when server sees internal HOSTNAME=0.0.0.0", async () => {
+    const { GET } = await import("@/app/api/auth/session-expired/route");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ sub: "u1", email: "sv@example.com", role: "STUDENT" }), {
+          status: 200,
+        }),
+      ),
+    );
+
+    const res = await GET(
+      new NextRequest("https://0.0.0.0:3000/api/auth/session-expired", {
+        headers: {
+          cookie: "apt_token=valid-tok",
+          "x-forwarded-host": "staging.adaptiveplacementtest.id.vn",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("/student/dashboard");
+    expect(res.headers.get("location")).not.toContain("0.0.0.0");
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   it("keeps cookie and returns 503 when /auth/me returns 500 or fails", async () => {
