@@ -196,4 +196,17 @@ describe("Form đăng nhập: không khóa nút và luôn báo lỗi", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text, { id: text }));
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
+
+  it("hiển thị banner cảnh báo hết phiên khi reason=expired", () => {
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <LoginForm reason="expired" />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByTestId("login-expired-banner")).toHaveTextContent(
+      "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    );
+  });
 });

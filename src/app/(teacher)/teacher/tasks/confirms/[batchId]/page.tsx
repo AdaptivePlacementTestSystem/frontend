@@ -23,7 +23,7 @@ import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/layout/states
 import { DiffViewer } from "@/components/review/diff-viewer";
 import { DueBadge } from "@/components/review/due-badge";
 import { ReviewItemMetaBar } from "@/components/review/review-item-meta-bar";
-import { SoftFlags } from "@/components/review/soft-flags";
+import { extractDisplaySoftFlags, SoftFlags } from "@/components/review/soft-flags";
 import {
   confirmAllRemainingItems,
   confirmTeacherItem,
@@ -244,9 +244,9 @@ export default function BatchConfirmPage() {
             {items.map((it, idx) => {
               const isSelected = idx === selectedIndex;
               const isEdited = it.hasEdited || Boolean(it.firstReview?.originalSnapshot);
-              const hasFlags = it.flags && it.flags.length > 0;
+              const hasFlags = extractDisplaySoftFlags(it.flags).length > 0;
               const isUndecided = it.status === "FIRST_APPROVED";
-              const isConfirmed = it.status === "SECOND_APPROVED";
+              const isConfirmed = it.status === "SECOND_APPROVED" || it.status === "FINAL_APPROVED";
               const isRemoved = it.status === "REJECTED";
 
               return (
