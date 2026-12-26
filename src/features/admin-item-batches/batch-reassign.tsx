@@ -69,7 +69,7 @@ export function BatchReassign({
         method: "POST",
         body: { fromAssigneeId: from, toAssigneeId: to, reason: reason.trim() },
       });
-      setMessage(`Đã giao lại ${result.reassigned} câu DRAFT.`);
+      setMessage(`Đã giao lại ${result.reassigned} câu chưa duyệt.`);
       onSaved();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Không thể giao lại.");
@@ -163,10 +163,10 @@ export function BatchReassign({
           <button
             type="button"
             onClick={submit}
-            disabled={busy || !from || !to || from === to || !reason.trim()}
+            disabled={busy}
             className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
-            Giao lại câu DRAFT
+            Giao lại câu chưa duyệt
           </button>
         </>
       )}

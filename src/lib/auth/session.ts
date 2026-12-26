@@ -3,9 +3,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { env } from "@/lib/env";
 import type { CurrentUser } from "@/lib/api/types";
-import { TOKEN_COOKIE, homeFor } from "./roles";
+import { TOKEN_COOKIE, isStaff } from "./roles";
 import { toCurrentUser } from "./user";
-import { isStaff } from "./roles";
 
 export type SessionState =
   | { status: "ok"; user: CurrentUser }
@@ -67,7 +66,7 @@ export async function requireUser(audience: Audience): Promise<CurrentUser> {
       ? user.role === "ADMIN"
       : audience === "staff"
         ? isStaff(user.role)
-        : user.role === "STUDENT" || isStaff(user.role);
-  if (!ok) redirect(audience === "student" ? homeFor(user.role) : "/403");
+        : user.role === "STUDENT";
+  if (!ok) redirect("/403");
   return user;
 }

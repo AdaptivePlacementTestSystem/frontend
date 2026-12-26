@@ -89,12 +89,13 @@ function EditForm({ round, roundId }: { round: Detail; roundId: string }) {
       {status === "SCHEDULED" && (
         <p>Giờ mở mới phải ở tương lai. Tên và thời lượng không thể sửa sau công bố.</p>
       )}
-      {status === "DRAFT" && (
+      {(status === "DRAFT" || status === "SCHEDULED") && (
         <label className="block">
           Tên kỳ thi
           <input
-            className="mt-1 w-full rounded-md border p-2"
+            className="mt-1 w-full rounded-md border p-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             required
+            disabled={status !== "DRAFT"}
             maxLength={200}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -123,15 +124,16 @@ function EditForm({ round, roundId }: { round: Detail; roundId: string }) {
           onChange={(e) => setClosesAt(e.target.value)}
         />
       </label>
-      {status === "DRAFT" && (
+      {(status === "DRAFT" || status === "SCHEDULED") && (
         <label className="block">
           Thời lượng (phút)
           <input
-            className="mt-1 w-full rounded-md border p-2"
+            className="mt-1 w-full rounded-md border p-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             type="number"
             min={5}
             max={180}
             required
+            disabled={status !== "DRAFT"}
             value={duration}
             onChange={(e) => setDuration(e.target.value)}
           />

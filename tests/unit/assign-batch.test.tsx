@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignBatch } from "@/features/admin-item-batches/assign-batch";
@@ -42,8 +43,14 @@ describe("giao việc lô câu hỏi", () => {
     });
   });
 
-  it("chọn A/B, xem trước và gửi phân công với hạn đã chọn", async () => {
-    render(<AssignBatch batchId="batch" />);
+  it("chọn A/B, xem trước và gửi phân công với hạn đã chọn, xóa cache trước khi điều hướng (ADM_023)", async () => {
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AssignBatch batchId="batch" />
+      </QueryClientProvider>,
+    );
     expect(await screen.findByText("Lô B1")).toBeInTheDocument();
     const a = screen.getByRole("heading", { name: /duyệt sơ bộ/ }).closest("section")!;
     const b = screen.getByRole("heading", { name: /xác nhận \(Vai B\)/ }).closest("section")!;
@@ -59,6 +66,9 @@ describe("giao việc lô câu hỏi", () => {
     expect(await screen.findByText("Câu một")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận giao việc" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/item-batches/batch"));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["admin-item-batch", "batch"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["admin-item-batches"] });
+    expect(refresh).toHaveBeenCalled();
     expect(request).toHaveBeenCalledWith(
       "/item-batches/batch/assign",
       expect.objectContaining({

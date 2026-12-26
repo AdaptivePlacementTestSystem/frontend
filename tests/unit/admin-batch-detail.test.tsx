@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BatchDetailView } from "@/features/admin-item-batches/batch-detail";
 
 const useQueryMock = vi.fn();
+const invalidateQueriesMock = vi.fn();
 const apiRequestMock = vi.fn();
 const refetchMock = vi.fn();
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (opts: unknown) => useQueryMock(opts),
+  useQueryClient: () => ({ invalidateQueries: invalidateQueriesMock }),
 }));
 
 vi.mock("@/lib/api/client", () => ({
@@ -144,5 +146,54 @@ describe("BatchDetailView", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Hủy câu chờ duyệt" }));
     expect(screen.getByLabelText("Lý do hủy")).toHaveValue("");
+  });
+
+  it("ADM_018 / ADM_019: hiển thị nhãn chủ đề (topicTag) trên dòng bảng và trong Xem chi tiết", () => {
+    useQueryMock.mockReturnValue({
+      isLoading: false,
+      error: null,
+      refetch: refetchMock,
+      data: {
+        batch: {
+          id: "batch-1",
+          name: "Lô chủ đề",
+          source: "AI_GENERATED",
+          status: "READY_TO_ASSIGN",
+          skill: "GRAMMAR",
+          cefrTarget: "A2",
+          requestedCount: 1,
+        },
+        items: [
+          {
+            id: "item-topic-1",
+            content: "She ___ to school yesterday.",
+            status: "DRAFT",
+            topicTag: "past_simple",
+            options: { A: "go", B: "went", C: "gone", D: "going" },
+            correctAnswer: "B",
+            reviewer: null,
+            confirmer: null,
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 10,
+        statusCounts: [{ status: "DRAFT", count: 1 }],
+      },
+    });
+    render(<BatchDetailView batchId="batch-1" />);
+    expect(screen.getAllByText(/Thì quá khứ đơn \(Past Simple\)/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("past_simple")).toBeInTheDocument();
+  });
+
+  it("ADM_027: hiển thị mốc hạn vòng A và vòng B trên khối tổng quan lô", () => {
+    mockBatch("IN_REVIEW", {
+      firstDueAt: "2026-12-30T08:04:00.000Z",
+      secondDueAt: "2026-12-31T08:04:00.000Z",
+    });
+    render(<BatchDetailView batchId="batch-1" />);
+    const deadlines = screen.getByTestId("batch-deadlines");
+    expect(deadlines).toHaveTextContent("Hạn vòng A:");
+    expect(deadlines).toHaveTextContent("Hạn vòng B:");
   });
 });
