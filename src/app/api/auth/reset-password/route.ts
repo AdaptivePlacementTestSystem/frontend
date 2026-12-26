@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { bffError, postUpstream, rateLimitedResponse, upstreamCode } from "@/lib/api/bff-upstream";
+import {
+  bffError,
+  postUpstream,
+  rateLimitedResponse,
+  resolveClientIp,
+  upstreamCode,
+} from "@/lib/api/bff-upstream";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +22,12 @@ export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return bffError(400, "VALIDATION_FAILED", "Dữ liệu chưa hợp lệ.");
 
-  const upstream = await postUpstream("/auth/reset-password", parsed.data);
+  const upstream = await postUpstream(
+    "/auth/reset-password",
+    parsed.data,
+    undefined,
+    resolveClientIp(req),
+  );
   if (!upstream) return bffError(502, "NETWORK", "Không kết nối được máy chủ.");
   if (upstream.ok) return new NextResponse(null, { status: 204 });
 

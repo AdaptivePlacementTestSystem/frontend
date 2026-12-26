@@ -23,7 +23,7 @@ import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/layout/states
 import { DiffViewer } from "@/components/review/diff-viewer";
 import { DueBadge } from "@/components/review/due-badge";
 import { ReviewItemMetaBar } from "@/components/review/review-item-meta-bar";
-import { SoftFlags } from "@/components/review/soft-flags";
+import { extractDisplaySoftFlags, SoftFlags } from "@/components/review/soft-flags";
 import {
   approveTeacherItem,
   editTeacherItem,
@@ -151,10 +151,7 @@ export default function BatchReviewPage() {
       explanation.trim() !== (currentItem.explanation || "").trim()
     : false;
 
-  const decidedCount = useMemo(
-    () => items.filter((it) => it.status === "FIRST_APPROVED" || it.status === "REJECTED").length,
-    [items],
-  );
+  const decidedCount = useMemo(() => items.filter((it) => it.status !== "DRAFT").length, [items]);
 
   const advanceToNext = (startIndex: number) => {
     const nextUndecided = items.findIndex((it, idx) => idx > startIndex && it.status === "DRAFT");
@@ -303,9 +300,12 @@ export default function BatchReviewPage() {
           <div className="flex flex-col gap-1">
             {items.map((it, idx) => {
               const isSelected = idx === selectedIndex;
-              const hasFlags = it.flags && it.flags.length > 0;
+              const hasFlags = extractDisplaySoftFlags(it.flags).length > 0;
               const isEdited = it.hasEdited || Boolean(it.firstReview?.originalSnapshot);
-              const isApproved = it.status === "FIRST_APPROVED";
+              const isApproved =
+                it.status === "FIRST_APPROVED" ||
+                it.status === "SECOND_APPROVED" ||
+                it.status === "FINAL_APPROVED";
               const isRejected = it.status === "REJECTED";
 
               return (

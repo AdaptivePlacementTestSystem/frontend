@@ -10,13 +10,34 @@ import {
   type ComparableItem,
 } from "@/components/review/duplicate-compare-modal";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api/client";
 import type { paths } from "@/lib/api/schema";
+import { formatTopicLabel } from "@/lib/ui/topic-labels";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/layout/states";
 
 type BatchDetail =
   paths["/api/v1/item-batches/{id}"]["get"]["responses"][200]["content"]["application/json"];
+
+function extractDueAt(review: unknown): string | null {
+  if (!review || typeof review !== "object" || Array.isArray(review)) return null;
+  const dueAt = (review as Record<string, unknown>).dueAt;
+  return typeof dueAt === "string" && dueAt.trim() ? dueAt : null;
+}
+
+function formatDeadline(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return null;
+  return new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour12: false,
+  }).format(date);
+}
 
 export const batchStatusLabels: Record<string, string> = {
   DRAFT: "Chờ duyệt vòng 1",
@@ -39,6 +60,7 @@ export const batchStatusLabels: Record<string, string> = {
 };
 
 export function BatchDetailView({ batchId }: { batchId: string }) {
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -77,9 +99,16 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
   const checkJob = batch.jobs?.find((job) => job.kind === "CHECK");
   const generationJob = batch.jobs?.find((job) => job.kind === "GENERATE");
   const counts = new Map(statusCounts.map((entry) => [entry.status, entry.count]));
-  async function action(path: string, body?: unknown) {
+  const firstDueAt =
+    batch.firstDueAt ?? items.map((item) => extractDueAt(item.firstReview)).find(Boolean) ?? null;
+  const secondDueAt =
+    batch.secondDueAt ?? items.map((item) => extractDueAt(item.secondReview)).find(Boolean) ?? null;
+  const firstDueLabel = formatDeadline(firstDueAt);
+  const secondDueLabel = formatDeadline(secondDueAt);
+  async function action(path: string, body?: unknown): Promise<boolean> {
     setActionBusy(true);
     setActionError("");
+    const longRunning = path.endsWith("/final-check") || path.endsWith("/retry-checks");
     try {
       await apiRequest<
         paths[
@@ -89,10 +118,12 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
           | "/api/v1/item-batches/{id}/retry-generation"
           | "/api/v1/item-batches/{id}/retry-checks"
           | "/api/v1/item-batches/{id}/items/{itemId}/flag-decision"]["post"]["responses"][201]["content"]["application/json"]
-      >(path, { method: "POST", body });
+      >(path, { method: "POST", body, ...(longRunning ? { timeoutMs: 110_000 } : {}) });
       await q.refetch();
+      return true;
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Không thể thực hiện thao tác");
+      return false;
     } finally {
       setActionBusy(false);
     }
@@ -119,6 +150,23 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
               <p className="mt-1 text-sm text-slate-600">
                 Lượt gọi AI: {batch.aiCallCount}/{batch.aiCallLimit}
               </p>
+            )}
+            {(firstDueLabel || secondDueLabel) && (
+              <div
+                data-testid="batch-deadlines"
+                className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600"
+              >
+                {firstDueLabel && (
+                  <span>
+                    Hạn vòng A: <strong className="text-slate-800">{firstDueLabel}</strong>
+                  </span>
+                )}
+                {secondDueLabel && (
+                  <span>
+                    Hạn vòng B: <strong className="text-slate-800">{secondDueLabel}</strong>
+                  </span>
+                )}
+              </div>
             )}
           </div>
           <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900">
@@ -226,6 +274,7 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
               <BatchDeadlines
                 batchId={batchId}
                 onSaved={() => {
+                  void queryClient.invalidateQueries({ queryKey: ["admin-item-batch", batchId] });
                   void q.refetch();
                 }}
               />
@@ -261,9 +310,11 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
                       if (window.confirm("Hủy các câu còn chờ duyệt trong lô?")) {
                         void action(`/item-batches/${batchId}/cancel-pending`, {
                           reason: cancelReason.trim(),
-                        }).then(() => {
-                          setCancelReason("");
-                          setActiveModal(null);
+                        }).then((ok) => {
+                          if (ok) {
+                            setCancelReason("");
+                            setActiveModal(null);
+                          }
                         });
                       }
                     }}
@@ -361,139 +412,163 @@ export function BatchDetailView({ batchId }: { batchId: string }) {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
-                  <tr key={item.id} className="border-t">
-                    <td className="max-w-xl p-4">
-                      <span className="block text-xs text-slate-500">{item.id}</span>
-                      {item.content}
-                      <details className="mt-2">
-                        <summary className="cursor-pointer text-blue-700">Xem chi tiết</summary>
-                        <ul>
-                          {Object.entries(item.options ?? {}).map(([key, value]) => (
-                            <li key={key}>
-                              {key}. {value}
-                              {key === item.correctAnswer ? " ✓ Đáp án" : ""}
-                            </li>
+                {items.map((item) => {
+                  const topicLabel = formatTopicLabel(item.topicTag);
+                  return (
+                    <tr key={item.id} className="border-t">
+                      <td className="max-w-xl p-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-slate-500">{item.id}</span>
+                          {topicLabel && (
+                            <span
+                              title={item.topicTag ?? undefined}
+                              className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                            >
+                              Chủ đề: {topicLabel}
+                            </span>
+                          )}
+                        </div>
+                        {item.content}
+                        <details className="mt-2">
+                          <summary className="cursor-pointer text-blue-700">Xem chi tiết</summary>
+                          {topicLabel && (
+                            <p className="mt-1 text-xs text-slate-600">
+                              Chủ đề:{" "}
+                              <span className="font-medium text-slate-800">{topicLabel}</span>
+                              {item.topicTag && topicLabel !== item.topicTag && (
+                                <code className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">
+                                  {item.topicTag}
+                                </code>
+                              )}
+                            </p>
+                          )}
+                          <ul>
+                            {Object.entries(item.options ?? {}).map(([key, value]) => (
+                              <li key={key}>
+                                {key}. {value}
+                                {key === item.correctAnswer ? " ✓ Đáp án" : ""}
+                              </li>
+                            ))}
+                          </ul>
+                          {item.explanation?.content && (
+                            <p className="mt-1">Giải thích: {item.explanation.content}</p>
+                          )}
+                          {formatCheckResults(item.checkResults).map((check) => (
+                            <p
+                              key={check.key}
+                              className={`mt-1 text-xs ${
+                                check.level === "HARD"
+                                  ? "text-red-700"
+                                  : check.level === "SOFT"
+                                    ? "text-amber-700"
+                                    : "text-emerald-700"
+                              }`}
+                            >
+                              {check.checkpointLabel}: {check.reasonText}
+                              {check.suspectedDuplicateId && (
+                                <>
+                                  {" · câu nghi trùng: "}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCompareTarget({
+                                        item: {
+                                          id: item.id,
+                                          content: item.content,
+                                          options: item.options,
+                                          correctAnswer: item.correctAnswer,
+                                          skill: item.skill,
+                                          cefrTarget: item.cefrTarget,
+                                          topicTag: item.topicTag,
+                                          irtB: item.irtB,
+                                          status: item.status,
+                                          explanation: item.explanation?.content ?? null,
+                                        },
+                                        duplicateId: check.suspectedDuplicateId!,
+                                      })
+                                    }
+                                    className="inline-flex cursor-pointer items-center rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-900 underline decoration-amber-400 underline-offset-2 transition-colors hover:bg-amber-100"
+                                    title="Bấm để so sánh 2 câu hỏi"
+                                  >
+                                    {check.suspectedDuplicateId}
+                                  </button>
+                                </>
+                              )}
+                            </p>
                           ))}
-                        </ul>
-                        {item.explanation?.content && (
-                          <p className="mt-1">Giải thích: {item.explanation.content}</p>
-                        )}
-                        {formatCheckResults(item.checkResults).map((check) => (
-                          <p
-                            key={check.key}
-                            className={`mt-1 text-xs ${
-                              check.level === "HARD"
-                                ? "text-red-700"
-                                : check.level === "SOFT"
-                                  ? "text-amber-700"
-                                  : "text-emerald-700"
-                            }`}
-                          >
-                            {check.checkpointLabel}: {check.reasonText}
-                            {check.suspectedDuplicateId && (
-                              <>
-                                {" · câu nghi trùng: "}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setCompareTarget({
-                                      item: {
-                                        id: item.id,
-                                        content: item.content,
-                                        options: item.options,
-                                        correctAnswer: item.correctAnswer,
-                                        skill: item.skill,
-                                        cefrTarget: item.cefrTarget,
-                                        topicTag: item.topicTag,
-                                        irtB: item.irtB,
-                                        status: item.status,
-                                        explanation: item.explanation?.content ?? null,
-                                      },
-                                      duplicateId: check.suspectedDuplicateId!,
+                        </details>
+                        {(batch.status === "FINAL_CHECKED" ||
+                          batch.status === "PARTIALLY_IMPORTED") &&
+                          item.status === "SECOND_APPROVED" &&
+                          item.checkResults?.some((check) => {
+                            const marker = item.checkResults?.find(
+                              (c) =>
+                                c.checkpoint === "C3" &&
+                                c.reasonCodes.includes("INDEPENDENT_ANSWER_CHECKED"),
+                            );
+                            const accepted = item.reviewEvents?.[0]?.createdAt;
+                            return (
+                              check.checkpoint === "C3" &&
+                              check.level === "SOFT" &&
+                              marker &&
+                              new Date(check.checkedAt) >= new Date(marker.checkedAt) &&
+                              (!accepted || new Date(accepted) < new Date(check.checkedAt))
+                            );
+                          }) && (
+                            <div className="mt-2 flex gap-2">
+                              <label>
+                                Lý do loại câu{" "}
+                                <input
+                                  value={rejectComments[item.id] ?? ""}
+                                  onChange={(event) =>
+                                    setRejectComments({
+                                      ...rejectComments,
+                                      [item.id]: event.target.value,
                                     })
                                   }
-                                  className="inline-flex cursor-pointer items-center rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-900 underline decoration-amber-400 underline-offset-2 transition-colors hover:bg-amber-100"
-                                  title="Bấm để so sánh 2 câu hỏi"
-                                >
-                                  {check.suspectedDuplicateId}
-                                </button>
-                              </>
-                            )}
-                          </p>
-                        ))}
-                      </details>
-                      {(batch.status === "FINAL_CHECKED" ||
-                        batch.status === "PARTIALLY_IMPORTED") &&
-                        item.status === "SECOND_APPROVED" &&
-                        item.checkResults?.some((check) => {
-                          const marker = item.checkResults?.find(
-                            (c) =>
-                              c.checkpoint === "C3" &&
-                              c.reasonCodes.includes("INDEPENDENT_ANSWER_CHECKED"),
-                          );
-                          const accepted = item.reviewEvents?.[0]?.createdAt;
-                          return (
-                            check.checkpoint === "C3" &&
-                            check.level === "SOFT" &&
-                            marker &&
-                            new Date(check.checkedAt) >= new Date(marker.checkedAt) &&
-                            (!accepted || new Date(accepted) < new Date(check.checkedAt))
-                          );
-                        }) && (
-                          <div className="mt-2 flex gap-2">
-                            <label>
-                              Lý do loại câu{" "}
-                              <input
-                                value={rejectComments[item.id] ?? ""}
-                                onChange={(event) =>
-                                  setRejectComments({
-                                    ...rejectComments,
-                                    [item.id]: event.target.value,
-                                  })
+                                  className="border p-1"
+                                />
+                              </label>
+                              <button
+                                disabled={actionBusy}
+                                onClick={() =>
+                                  void action(
+                                    `/item-batches/${batchId}/items/${item.id}/flag-decision`,
+                                    { decision: "IMPORT" },
+                                  )
                                 }
-                                className="border p-1"
-                              />
-                            </label>
-                            <button
-                              disabled={actionBusy}
-                              onClick={() =>
-                                void action(
-                                  `/item-batches/${batchId}/items/${item.id}/flag-decision`,
-                                  { decision: "IMPORT" },
-                                )
-                              }
-                              className="rounded border px-2 py-1 text-blue-700"
-                            >
-                              Chấp nhận cờ
-                            </button>
-                            <button
-                              disabled={actionBusy || !rejectComments[item.id]?.trim()}
-                              onClick={() =>
-                                void action(
-                                  `/item-batches/${batchId}/items/${item.id}/flag-decision`,
-                                  {
-                                    decision: "REJECT",
-                                    comment: (rejectComments[item.id] ?? "").trim(),
-                                  },
-                                )
-                              }
-                              className="rounded border px-2 py-1 text-red-700"
-                            >
-                              Loại câu
-                            </button>
-                          </div>
-                        )}
-                    </td>
-                    <td className="p-4">
-                      {item.administrativelyCancelled
-                        ? "Hủy hành chính"
-                        : batchStatusLabels[item.status] || item.status}
-                    </td>
-                    <td className="p-4">{item.reviewer?.fullName || "Chưa giao"}</td>
-                    <td className="p-4">{item.confirmer?.fullName || "Chưa giao"}</td>
-                  </tr>
-                ))}
+                                className="rounded border px-2 py-1 text-blue-700"
+                              >
+                                Chấp nhận cờ
+                              </button>
+                              <button
+                                disabled={actionBusy || !rejectComments[item.id]?.trim()}
+                                onClick={() =>
+                                  void action(
+                                    `/item-batches/${batchId}/items/${item.id}/flag-decision`,
+                                    {
+                                      decision: "REJECT",
+                                      comment: (rejectComments[item.id] ?? "").trim(),
+                                    },
+                                  )
+                                }
+                                className="rounded border px-2 py-1 text-red-700"
+                              >
+                                Loại câu
+                              </button>
+                            </div>
+                          )}
+                      </td>
+                      <td className="p-4">
+                        {item.administrativelyCancelled
+                          ? "Hủy hành chính"
+                          : batchStatusLabels[item.status] || item.status}
+                      </td>
+                      <td className="p-4">{item.reviewer?.fullName || "Chưa giao"}</td>
+                      <td className="p-4">{item.confirmer?.fullName || "Chưa giao"}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

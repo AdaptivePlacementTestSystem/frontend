@@ -29,20 +29,22 @@ const REASON_LABELS: Record<string, string> = {
   CEFR_TARGET_MISMATCH: "Độ khó câu hỏi có thể lệch so với mức CEFR mục tiêu",
 };
 
-interface DeduplicatedReason {
+export interface DeduplicatedReason {
   code: string;
   suspectedDuplicateId?: string | null;
 }
 
-export function SoftFlags({ flags, currentItem }: SoftFlagsProps) {
-  const [compareDuplicateId, setCompareDuplicateId] = useState<string | null>(null);
-  if (!flags || flags.length === 0) return null;
+/** Lọc bỏ cờ PASS/HARD và dấu kiểm tra độc lập (G5 đạt) trước khi hiển thị cảnh báo mềm. */
+export function extractDisplaySoftFlags(flags?: ItemFlag[]): DeduplicatedReason[] {
+  if (!flags || flags.length === 0) return [];
 
   // Khử trùng lặp các mã cảnh báo từ nhiều lần kiểm tra trước khi hiển thị
   const seen = new Set<string>();
   const uniqueReasons: DeduplicatedReason[] = [];
   for (const flag of flags) {
+    if (flag.level === "PASS" || flag.level === "HARD") continue;
     for (const code of flag.reasonCodes) {
+      if (code === "INDEPENDENT_ANSWER_CHECKED") continue;
       const dupId = code.startsWith("DUPLICATE_") ? (flag.suspectedDuplicateId ?? "") : "";
       const key = `${code}::${dupId}`;
       if (!seen.has(key)) {
@@ -54,6 +56,12 @@ export function SoftFlags({ flags, currentItem }: SoftFlagsProps) {
       }
     }
   }
+  return uniqueReasons;
+}
+
+export function SoftFlags({ flags, currentItem }: SoftFlagsProps) {
+  const [compareDuplicateId, setCompareDuplicateId] = useState<string | null>(null);
+  const uniqueReasons = extractDisplaySoftFlags(flags);
 
   if (uniqueReasons.length === 0) return null;
 

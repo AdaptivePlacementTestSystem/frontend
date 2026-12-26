@@ -27,6 +27,11 @@ describe("Password Policy - newPasswordSchema", () => {
     expect(res.success).toBe(false);
   });
 
+  it("từ chối mật khẩu chỉ có chữ cái có dấu tiếng Việt thay cho ký tự đặc biệt", () => {
+    const res = newPasswordSchema.safeParse("Matkhaumoi9ệ");
+    expect(res.success).toBe(false);
+  });
+
   it("chấp nhận mật khẩu thỏa mãn đầy đủ chính sách (8+ ký tự, thường, hoa, số, ký tự đặc biệt)", () => {
     const res = newPasswordSchema.safeParse("Student@123456");
     expect(res.success).toBe(true);

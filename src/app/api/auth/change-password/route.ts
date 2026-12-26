@@ -1,6 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { bffError, postUpstream, rateLimitedResponse, upstreamCode } from "@/lib/api/bff-upstream";
+import {
+  bffError,
+  postUpstream,
+  rateLimitedResponse,
+  resolveClientIp,
+  upstreamCode,
+} from "@/lib/api/bff-upstream";
 import { setTokenCookie } from "@/lib/auth/cookie";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 import { TOKEN_COOKIE } from "@/lib/auth/roles";
@@ -14,7 +20,8 @@ const bodySchema = z.object({
 
 /**
  * Đổi mật khẩu (UCSV08, BR-06): gắn token từ cookie; thành công ⇒ backend cấp lại token (mustChangePassword=false)
- * và BFF ghi đè cookie. Không dùng proxy chung vì proxy xóa cookie khi gặp 401, còn ở đây 400/401 nghĩa là sai mật khẩu hiện tại.
+ * và BFF ghi đè cookie. Không dùng proxy chung vì cần giữ ngữ cảnh đổi mật khẩu: 400 `INVALID_CREDENTIALS` là sai
+ * mật khẩu hiện tại, còn 401 là token đã hết hạn hoặc không hợp lệ (xóa cookie và báo hết phiên).
  */
 export async function POST(req: NextRequest) {
   const token = req.cookies.get(TOKEN_COOKIE)?.value;
@@ -22,11 +29,25 @@ export async function POST(req: NextRequest) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return bffError(400, "VALIDATION_FAILED", "Dữ liệu chưa hợp lệ.");
 
-  const upstream = await postUpstream("/auth/change-password", parsed.data, token);
+  const upstream = await postUpstream(
+    "/auth/change-password",
+    parsed.data,
+    token,
+    resolveClientIp(req),
+  );
   if (!upstream) return bffError(502, "NETWORK", "Không kết nối được máy chủ.");
 
   if (!upstream.ok) {
     if (upstream.status === 429) return rateLimitedResponse(upstream);
+    if (upstream.status === 401) {
+      const res = bffError(
+        401,
+        "UNAUTHENTICATED",
+        "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+      );
+      res.cookies.delete({ name: TOKEN_COOKIE, path: "/" });
+      return res;
+    }
     const data =
       upstream.data && typeof upstream.data === "object"
         ? (upstream.data as Record<string, unknown>)
@@ -47,9 +68,6 @@ export async function POST(req: NextRequest) {
     // 400 không kèm mã là lỗi kiểm tra dữ liệu (ví dụ mật khẩu mới không đạt chính sách), KHÔNG phải sai mật khẩu hiện tại
     if (upstream.status === 400 || upstream.status === 422) {
       return bffError(400, "VALIDATION_FAILED", messageStr ?? "Mật khẩu mới chưa đạt yêu cầu.");
-    }
-    if (upstream.status === 401) {
-      return bffError(400, "CURRENT_PASSWORD_INVALID", "Mật khẩu hiện tại không đúng.");
     }
     return bffError(502, "UNKNOWN", "Máy chủ gặp lỗi, vui lòng thử lại.");
   }

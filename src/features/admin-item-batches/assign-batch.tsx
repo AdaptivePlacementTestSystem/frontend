@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, ClipboardList, Search, Send, Users } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 import type { paths } from "@/lib/api/schema";
@@ -14,6 +15,7 @@ type Item = BatchDetail["items"][number];
 type Row = { itemId: string; content: string; reviewerId: string; confirmerId: string };
 export function AssignBatch({ batchId }: { batchId: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [reviewers, setReviewers] = useState<string[]>([]);
@@ -144,6 +146,10 @@ export function AssignBatch({ batchId }: { batchId: string }) {
           batchRevision: revision,
         },
       });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin-item-batch", batchId] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-item-batches"] }),
+      ]);
       router.push(`/admin/item-batches/${batchId}`);
       router.refresh();
     } catch (e) {

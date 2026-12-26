@@ -7,6 +7,10 @@ import type { paths } from "@/lib/api/schema";
 type Teachers = paths["/api/v1/teachers"]["get"]["responses"][200]["content"]["application/json"];
 type Teacher = Teachers["items"][number];
 
+function teacherOptionLabel(teacher: Teacher): string {
+  return teacher.email ? `${teacher.fullName} (${teacher.email})` : teacher.fullName;
+}
+
 export function BatchReassign({
   batchId,
   confirmerId,
@@ -69,7 +73,7 @@ export function BatchReassign({
         method: "POST",
         body: { fromAssigneeId: from, toAssigneeId: to, reason: reason.trim() },
       });
-      setMessage(`Đã giao lại ${result.reassigned} câu DRAFT.`);
+      setMessage(`Đã giao lại ${result.reassigned} câu chưa duyệt.`);
       onSaved();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Không thể giao lại.");
@@ -125,7 +129,7 @@ export function BatchReassign({
                 <option value="">Chọn giảng viên</option>
                 {teachers.map((teacher) => (
                   <option key={teacher.id} value={teacher.id}>
-                    {teacher.fullName}
+                    {teacherOptionLabel(teacher)}
                   </option>
                 ))}
               </select>
@@ -145,7 +149,7 @@ export function BatchReassign({
                   )
                   .map((teacher) => (
                     <option key={teacher.id} value={teacher.id}>
-                      {teacher.fullName}
+                      {teacherOptionLabel(teacher)}
                     </option>
                   ))}
               </select>
@@ -163,10 +167,10 @@ export function BatchReassign({
           <button
             type="button"
             onClick={submit}
-            disabled={busy || !from || !to || from === to || !reason.trim()}
+            disabled={busy}
             className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
-            Giao lại câu DRAFT
+            Giao lại câu chưa duyệt
           </button>
         </>
       )}
@@ -189,7 +193,7 @@ export function BatchReassign({
                 .filter((teacher) => teacher.isActive && teacher.id !== confirmerId)
                 .map((teacher) => (
                   <option key={teacher.id} value={teacher.id}>
-                    {teacher.fullName}
+                    {teacherOptionLabel(teacher)}
                   </option>
                 ))}
             </select>

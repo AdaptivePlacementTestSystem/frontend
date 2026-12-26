@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { bffError, postUpstream, rateLimitedResponse } from "@/lib/api/bff-upstream";
+import {
+  bffError,
+  postUpstream,
+  rateLimitedResponse,
+  resolveClientIp,
+} from "@/lib/api/bff-upstream";
 import { setTokenCookie } from "@/lib/auth/cookie";
 import { toCurrentUser } from "@/lib/auth/user";
 import type { paths } from "@/lib/api/schema";
@@ -32,7 +37,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return bffError(400, "VALIDATION_FAILED", "Thiếu thông tin đăng nhập.");
 
   const loginBody: LoginRequest = parsed.data;
-  const upstream = await postUpstream("/auth/login", loginBody); // đăng nhập chỉ bằng email + mật khẩu (DC-02, DC-14)
+  const upstream = await postUpstream("/auth/login", loginBody, undefined, resolveClientIp(req)); // đăng nhập chỉ bằng email + mật khẩu (DC-02, DC-14)
   if (!upstream) return bffError(502, "NETWORK", "Không kết nối được máy chủ.");
 
   if (!upstream.ok) {

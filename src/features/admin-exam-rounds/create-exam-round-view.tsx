@@ -17,10 +17,10 @@ export function CreateExamRoundView() {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: createExamRound,
-    onSuccess: async () => {
+    onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: ["exam-rounds"] });
       toast.success("Đã tạo bản nháp kỳ thi.");
-      router.push("/admin/exam-rounds");
+      router.push(`/admin/exam-rounds/${created.id}`);
     },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : "Không thể tạo kỳ thi."),

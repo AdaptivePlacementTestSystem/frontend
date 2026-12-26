@@ -58,11 +58,11 @@ describe("sửa kỳ thi", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(updateExamRound).not.toHaveBeenCalled();
   });
-  it("kỳ đã công bố không cho sửa tên và thời lượng", async () => {
+  it("kỳ đã công bố hiển thị tên và thời lượng ở chế độ chỉ đọc (ADM_014)", async () => {
     getExamRound.mockResolvedValue({ ...round, effectiveStatus: "SCHEDULED" });
     renderView();
     await screen.findByLabelText("Thời gian mở");
-    expect(screen.queryByLabelText("Tên kỳ thi")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Thời lượng (phút)")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Tên kỳ thi")).toBeDisabled();
+    expect(screen.getByLabelText("Thời lượng (phút)")).toBeDisabled();
   });
 });

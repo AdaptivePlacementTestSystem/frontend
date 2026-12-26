@@ -30,12 +30,11 @@ export function routeVerdict(pathname: string, role: string | null | undefined):
   const teacherTasksArea = pathname === "/teacher/tasks" || pathname.startsWith("/teacher/tasks/");
   const staffArea = pathname === "/teacher" || pathname.startsWith("/teacher/");
   const adminArea = pathname === "/admin" || pathname.startsWith("/admin/");
-  const studentArea =
-    pathname === "/" ||
-    STUDENT_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const studentArea = STUDENT_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
   if (adminArea && role !== "ADMIN") return "forbidden"; // Admin-only (DC-18); GV không vào /admin
   if (teacherTasksArea && role !== "TEACHER") return "forbidden"; // Hộp việc duyệt A/B chỉ dành cho GV
   if (staffArea && !isStaff(role)) return "forbidden";
-  if (studentArea && isStaff(role)) return "redirect-home";
+  if (pathname === "/" && isStaff(role)) return "redirect-home";
+  if (studentArea && isStaff(role)) return "forbidden"; // Khu SV chỉ dành cho SV (AUTH_014)
   return "allow";
 }

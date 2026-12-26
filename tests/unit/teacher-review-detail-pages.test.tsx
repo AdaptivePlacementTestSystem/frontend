@@ -201,6 +201,54 @@ describe("S11 - BatchReviewPage (GV vai A)", () => {
       expect(rejectSpy).toHaveBeenCalledWith("item-1", "Câu hỏi sai kiến thức");
     });
   });
+
+  it("recognizes SECOND_APPROVED & FINAL_APPROVED as decided/approved and hides PASS/HARD/INDEPENDENT_ANSWER_CHECKED flag indicator", async () => {
+    const items: BatchReviewItems = [
+      {
+        ...mockReviewItems[0]!,
+        id: "item-draft",
+        status: "DRAFT",
+        flags: [{ level: "PASS", reasonCodes: ["INDEPENDENT_ANSWER_CHECKED"] }],
+      },
+      {
+        ...mockReviewItems[1]!,
+        id: "item-second",
+        status: "SECOND_APPROVED",
+        flags: [{ level: "HARD", reasonCodes: ["DUPLICATE_EXACT"] }],
+      },
+      {
+        ...mockReviewItems[1]!,
+        id: "item-final",
+        status: "FINAL_APPROVED",
+        flags: [],
+      },
+    ];
+    vi.spyOn(endpoints, "getBatchItemsForReview").mockResolvedValue({
+      batchId: "batch-101",
+      batchName: "Lô A1",
+      totalCount: items.length,
+      decidedCount: 2,
+      items,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BatchReviewPage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("review-progress")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("review-progress")).toHaveTextContent("2 / 3 câu");
+    expect(screen.getByTestId("review-item-row-item-draft")).toHaveTextContent("Chưa quyết");
+    expect(screen.getByTestId("review-item-row-item-draft")).not.toHaveTextContent(
+      "Chưa quyết (!)",
+    );
+    expect(screen.getByTestId("review-item-row-item-second")).toHaveTextContent("✓ Đã duyệt");
+    expect(screen.getByTestId("review-item-row-item-final")).toHaveTextContent("✓ Đã duyệt");
+  });
 });
 
 describe("S35 - BatchConfirmPage (GV vai B)", () => {
@@ -407,5 +455,42 @@ describe("S35 - BatchConfirmPage (GV vai B)", () => {
     await waitFor(() => {
       expect(removeSpy).toHaveBeenCalledWith("item-1", "Đáp án nhiễu gây hiểu nhầm");
     });
+  });
+
+  it("recognizes FINAL_APPROVED as confirmed and ignores PASS/HARD/INDEPENDENT_ANSWER_CHECKED flags on S35", async () => {
+    const items: BatchConfirmItems = [
+      {
+        ...mockConfirmItems[0]!,
+        id: "item-1",
+        status: "FIRST_APPROVED",
+        flags: [{ level: "PASS", reasonCodes: ["INDEPENDENT_ANSWER_CHECKED"] }],
+      },
+      {
+        ...mockConfirmItems[0]!,
+        id: "item-2",
+        status: "FINAL_APPROVED",
+        flags: [],
+      },
+    ];
+    vi.spyOn(endpoints, "getBatchItemsForConfirm").mockResolvedValue({
+      batchId: "batch-101",
+      batchName: "Lô A1",
+      totalCount: items.length,
+      decidedCount: 1,
+      items,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BatchConfirmPage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("confirm-header")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("confirm-row-item-1")).not.toHaveTextContent("(!)");
+    expect(screen.getByTestId("confirm-row-item-2")).toHaveTextContent("check_circle");
   });
 });
